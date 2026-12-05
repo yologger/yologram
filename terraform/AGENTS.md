@@ -55,6 +55,15 @@ yologram 모노레포의 terraform/ (AWS 인프라)에서 작업하는 에이전
 - yologram-search-indexing-prod: 검색 인덱싱 작업 큐 (visibility 300s, long polling 20s) + DLQ(maxReceiveCount 3, 14일 보관)
 - 큐는 대상별로 나누지 않는다 — 페이로드 target 필드로 분기 (docs/rules.md 「검색 인덱싱」)
 
+### Bedrock Knowledge Base (aws/global/bedrock/knowledge-base/)
+- KB: yologger-kb — 원본 S3(yologger-kb-source) → 기본 청킹(약 300토큰, 20% 겹침) → 임베딩 amazon.titan-embed-text-v2:0(1024차원) → S3 Vectors
+- 서울 리전 KB는 cohere.embed-v4:0을 지원하지 않는다 (CreateKnowledgeBase ValidationException). Cohere v3도 서울 미지원이라 Titan v2를 쓴다
+- 벡터 저장소: S3 Vectors yologger-kb-vector-bucket / yologger-kb-index (float32, cosine). AMAZON_BEDROCK_TEXT·AMAZON_BEDROCK_METADATA는 non-filterable
+- provider는 이 디렉토리만 aws ~> 6.0 — 5.x에는 S3 Vectors 리소스가 없다
+- IAM: yologger-kb-role (trust bedrock.amazonaws.com, 같은 계정 KB만) — 임베딩 모델 InvokeModel + 원본 버킷 읽기 + 벡터 인덱스 읽기·쓰기
+- apply는 KB를 만들기만 한다. 문서를 원본 버킷에 올린 뒤 aws bedrock-agent start-ingestion-job으로 sync 해야 검색된다
+- 벡터 저장소로 OpenSearch Serverless를 쓰지 않는다 — 유휴에도 OCU 요금이 나간다
+
 ## Tools
 
 ### n8n (aws/tools/n8n/)
