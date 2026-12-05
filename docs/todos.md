@@ -6,33 +6,32 @@
 > docs/는 메인(루트) 에이전트만 갱신. 서브에이전트는 read-only(참고만).
 
 ## Todos. 
-- [x] (Count/Comment) 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api-v1·v2·web 완료, done.md)
+- [x] (Count/Comment) 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api-v1·web 완료, done.md)
   - [x] DDL: 테이블 생성 + backfill prod 실행 완료 (당시 댓글 0건이라 backfill 0행 — 정상)
-  - [x] 작성/삭제 시 원자 upsert/가드 UPDATE 동기화 (PmsApiClient 경계 경유), 목록·상세 leftJoin+coalesce, api-v2 미러, web 무효화 2줄
+  - [x] 작성/삭제 시 원자 upsert/가드 UPDATE 동기화 (PmsApiClient 경계 경유), 목록·상세 leftJoin+coalesce, web 무효화 2줄
   - [x] 배포 후 차분 보정 1회: INSERT...SELECT COUNT ON DUPLICATE KEY UPDATE 실행 완료 (배포 전 댓글 0건 — 0행 보정, count=actual 정합 검증)
   - [x] 후속 메모 처리: 사장 컬럼 drop은 아래 Like 항목의 잔여 DDL로 통합 (comment_count·like_count 동시 drop)
-- [x] (Count/Like) 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 전환 (api-v1·v2·web-v1·v2 구현 완료, done.md)
+- [x] (Count/Like) 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 전환 (api-v1·web-v1 구현 완료, done.md)
   - 설계: 이력(tech_post_like — id·post_id·uid·created_at, UNIQUE(post_id,uid))과 1:1 카운트 분리(pms 소유 비정규화 — 무조인 원칙과 양립, 목록 조인 row 뻥튀기 없음). 이력이 진실, 불일치 시 재계산 복구
   - [x] 응답 계약 전환: 목록·상세의 카운트를 metrics 객체로 중첩 — metrics: {commentCount, likeCount, likedByMe} (레거시 product.metrics 미러, likedByMe도 metrics 안 — 사용자 확정). 평면 필드 제거는 브레이킹 → api+web 한 트랙, 배포 창 순단 수용(사용자 확정). viewCount는 조회수 도입 시 필드 추가(무브레이킹)
   - [x] DDL: tech_post_like(uid로 rename 포함) + tech_post_like_count — prod 실행 완료(사용자)
-  - [x] 좋아요 API: POST/DELETE /pms/tech/posts/{id}/like (인증 필수, 멱등 no-op 200) — api-v1(INSERT IGNORE+가드 UPDATE)·api-v2 미러
+  - [x] 좋아요 API: POST/DELETE /pms/tech/posts/{id}/like (인증 필수, 멱등 no-op 200) — api-v1(INSERT IGNORE+가드 UPDATE)
   - [x] 조회 조인 확장: like_count leftJoin + likedByMe(상세 exists·목록 이력 IN 배치, 선택 인증 — 헤더 없으면 비로그인 false·무효 토큰 401)
-  - [x] web-v1/v2 하트 토글 실연동 (옵티미스틱 업데이트 + 실패 원복, 미인증은 disabled로 통일 — 사용자 확정)
-  - [x] prod 배포·검증 완료: CI 4종 성공·롤아웃 완료, api-v2 좋아요 사이클 prod 검증(신규 POST→1/true→중복 POST 멱등→DELETE→0/false→재DELETE 멱등) + 잔여 데이터 원복 + v1 교차 확인(같은 토큰으로 v1 metrics 동일 계약·값 확인). 로컬 v2 검증은 prod로 대체(사용자 확정)
-  - [x] 사장 컬럼 drop DDL: ALTER TABLE tech_post DROP COLUMN like_count, DROP COLUMN comment_count — prod 실행 완료(사용자), 실행 후 v1·v2 API 정상 확인
+  - [x] web-v1 하트 토글 실연동 (옵티미스틱 업데이트 + 실패 원복, 미인증은 disabled로 통일 — 사용자 확정)
+  - [x] prod 배포·검증 완료: CI 4종 성공·롤아웃 완료, 잔여 데이터 원복 + v1 metrics 계약·값 확인
+  - [x] 사장 컬럼 drop DDL: ALTER TABLE tech_post DROP COLUMN like_count, DROP COLUMN comment_count — prod 실행 완료(사용자), 실행 후 v1 API 정상 확인
   - 공통: 1차는 카운트 테이블 동기 갱신, MSA 분리 시 이벤트 기반 이관. 탈퇴·게시글 삭제 시 이력 정리는 worker 청크 삭제 트랙에서(무FK라 고아 무해)
-- [x] (Infra/DB) DB 커넥션 타임아웃 방어 — Mac 슬립 half-open 커넥션으로 로컬 api-v2 전면 hang 재현(2026-08-12) 후속 (완료, done.md)
-  - [x] api-v2: create_engine connect_args(connect 5s·read/write 10s) + pool_recycle 900(15분 — 번장 미러), 설정 계약 테스트
+- [x] (Infra/DB) DB 커넥션 타임아웃 방어 — Mac 슬립 half-open 커넥션 hang 재현(2026-08-12) 후속 (완료, done.md)
   - [x] api-v1·worker: SSM url 파라미터 4개에 connectTimeout=5000&socketTimeout=10000 반영(재기동부터 적용) + Hikari max-lifetime 900000
 - [x] (Count/View) 조회수 — 이벤트 스트리밍으로 구현 완료 (발행·소비·적재·응답·web 표시, done.md)
   - 레거시 구조: board_view_event(bid·uid·ip 이력 — 동일 조합 1회 집계) + board_view_count 1:1, 상세 조회 시 event 확인 후 count++ save. 약점: 모든 상세 조회가 DB INSERT+UPDATE 유발(고빈도 쓰기), 이벤트 테이블 무한 증식, read-modify-write 레이스, uid/ip nullable이라 uk 부재로 동시 중복 이벤트
-  - 구현 스택: ①Kinesis 1샤드(PROVISIONED $0.0185/h 서울 ≈ $13.5/월 — on-demand $35.8/월보다 저렴) — api-v1·v2가 상세 조회 성공 후 PutRecord ②worker가 Spring Cloud Stream Kinesis binder **KCL 모드**로 consume(kpl-kcl-enabled=true, EFO·CloudWatch 메트릭 끔) ③DynamoDB 리스 테이블 **1개** — KCL이 샤드 리스와 체크포인트를 이 테이블로 함께 관리, 부팅 시 자동 생성(PAY_PER_REQUEST)
+  - 구현 스택: ①Kinesis 1샤드(PROVISIONED $0.0185/h 서울 ≈ $13.5/월 — on-demand $35.8/월보다 저렴) — api-v1이 상세 조회 성공 후 PutRecord ②worker가 Spring Cloud Stream Kinesis binder **KCL 모드**로 consume(kpl-kcl-enabled=true, EFO·CloudWatch 메트릭 끔) ③DynamoDB 리스 테이블 **1개** — KCL이 샤드 리스와 체크포인트를 이 테이블로 함께 관리, 부팅 시 자동 생성(PAY_PER_REQUEST)
   - 스택 선정 근거: MSK Serverless ~$550/월·MSK t3.small ~$70/월 탈락, Kafka 셀프호스팅(~$6/월)과 저울질 끝에 완전관리형+Spring 통합 우선. KCL 모드를 고른 이유는 샤드·워커 증설 여지(리샤딩은 binder 기본 모드가 취약) — 대신 EFO(샤드×컨슈머 시간당 과금)와 CloudWatch 메트릭은 껐다
-  - [x] infra apply — 스트림 + IAM(api-v1·v2 kinesis-put / worker kinesis-get + 리스 테이블 CreateTable). tf의 DynamoDB 테이블 정의는 KCL 자동 생성으로 이관하며 제거
+  - [x] infra apply — 스트림 + IAM(api-v1 kinesis-put / worker kinesis-get + 리스 테이블 CreateTable). tf의 DynamoDB 테이블 정의는 KCL 자동 생성으로 이관하며 제거
   - [x] 멱등 설계 확정: view_key UNIQUE(`{postId}:{viewer}:{viewDate}`) — viewer는 u{uid}/i{ip}/unknown, viewDate는 occurredAt 절삭. Kinesis at-least-once 재전달과 새로고침 중복을 uk 하나로 흡수(Redis SETNX 불필요). 체크포인트는 이력·카운트 커밋 이후
   - [x] worker: tech_post_view(이력) + tech_post_view_count(1:1) 적재 — 배치 distinct → 기존 키 제외 → INSERT IGNORE → postId당 카운트 upsert 1회. 30일 보관 정리 배치(청크 삭제, 임계는 UTC)
   - [x] prod 검증 완료: 리스 테이블 자동 생성, 발행→소비→적재→카운트, 실 IP 기록, 같은 글 재조회 멱등(카운트 불변)
-  - [x] tech_post_view_count 조인 확장(metrics.viewCount, api-v1·v2 — 읽기 전용 엔티티) + web-v1/v2 카드·상세 표시(EyeOutlined)
+  - [x] tech_post_view_count 조인 확장(metrics.viewCount, api-v1 — 읽기 전용 엔티티) + web-v1 카드·상세 표시(EyeOutlined)
 - [x] (Infra/Worker) 구 Discord 웹훅 SSM 파라미터 3개 삭제 완료 — prod 알림 정상 확인 후 CLI 삭제(tf 관리 밖이라 state 무관, apply No changes 확인)
   - 프로퍼티 경로 개편(yologram.discord.webhooks.{채널} → yologram.webhooks.discord.{채널}-news): 신규 이름에 값 복사 → tf state rm/import로 관리 이관 → 배포·알림 확인 → 구 이름 삭제. 삭제 전 두 세트 값 해시 비교로 동일성 확인
 - [ ] (Search) OpenSearch 도입 — 인프라는 셀프호스팅으로 구축 완료(2026-08-13), 인덱스·인덱서·검색 API가 잔여
@@ -45,20 +44,18 @@
   - [x] api-v1 발행 prod 배포·로컬 실측 — 단건/범위 청크/400/전체 202 7.8ms, 어드민 외 401 (done.md)
   - [x] worker 소비 prod 검증 — 게시글 86건·뉴스 908건 색인, DLQ 0, 문서 삭제 후 단건 인덱싱으로 복구까지 확인 (done.md)
   - [x] 어드민 인덱싱 페이지 (admin-web) — 전체·범위·단건 3블록 (완료, done.md)
-  - [x] api-v2 인덱싱 발행 미러링 — 소비는 worker 단일. 검색 엔드포인트는 확정 후 별도 미러링 (완료, done.md)
   - [x] 검색 API(api-v1) — 키워드 검색·정렬·offset 페이징 (done.md). 카테고리 필터·집계는 필요 시 추가
-  - [x] 검색 API api-v2 미러링 — 비활성 응답 503으로 양쪽 통일 (done.md)
   - [ ] ValidationExceptionHandler 로그 레벨 — 400(파라미터 누락·enum 변환 실패)을 ERROR로 남겨 실제 서버 오류를 가린다. WARN이 적절
-  - [x] web-v1·v2 검색 결과 UI — 대상별 탭(커뮤니티·뉴스)·페이지 네비게이션·정렬 전환 (목 데이터, done.md)
-  - [x] web-v1·v2 검색 결과 실데이터 연결 — 커뮤니티 탭 (done.md). 뉴스 탭은 색인 후 연결
+  - [x] web-v1 검색 결과 UI — 대상별 탭(커뮤니티·뉴스)·페이지 네비게이션·정렬 전환 (목 데이터, done.md)
+  - [x] web-v1 검색 결과 실데이터 연결 — 커뮤니티 탭 (done.md). 뉴스 탭은 색인 후 연결
   - [x] 뉴스 인덱싱 (worker) — 요약 직후 색인 + SQS target 분기 (done.md)
-  - [x] 뉴스 인덱싱 발행 — api-v1·v2 어드민 API(TECH_NEWS 전체·범위·단건) + admin-web 뉴스 인덱싱 페이지 (done.md)
-  - [x] 뉴스 검색 API·web 연결 — api-v1·v2 /search/tech/news + web-v1·v2 검색 결과 뉴스 탭 (done.md)
+  - [x] 뉴스 인덱싱 발행 — api-v1 어드민 API(TECH_NEWS 전체·범위·단건) + admin-web 뉴스 인덱싱 페이지 (done.md)
+  - [x] 뉴스 검색 API·web 연결 — api-v1 /search/tech/news + web-v1 검색 결과 뉴스 탭 (done.md)
   - [ ] worker 인덱스 자동 생성 alias 충돌 — v2를 만들 때 alias에 isWriteIndex(true)를 붙이는데 기존 버전이 이미 write index라 충돌하고, runCatching이 예외를 삼켜 조용히 실패한다(v1→v2 전환에서 수동으로 넘겼다). 새 버전은 alias 없이 만들고 이동은 운영 절차(_reindex → alias 원자적 이동)로 분리할 것
   - [ ] 검색 정확도 — operator AND라 여러 단어 검색이 엄격하다("검색 기능을" 0건). 문서가 늘면 minimum_should_match나 bool should(nori AND + standard) 조합 재검토
   - [ ] User 인덱싱 (후순위 — 게시글 검색이 끝난 뒤)
   - [ ] 프론트 이관: 공개 다건 탐색 → search (단건·쓰기·내 글은 pms 유지)
-  - [ ] 키워드 검색 실데이터 연동 — web-v1/v2 검색바·/{section}/keywords/{키워드} 페이지(placeholder 구현 완료, done.md)에 결과 목록 연결. 1차 DB LIKE(pms/news q 파라미터) 또는 OpenSearch 도입과 함께 결정
+  - [ ] 키워드 검색 실데이터 연동 — web-v1 검색바·/{section}/keywords/{키워드} 페이지(placeholder 구현 완료, done.md)에 결과 목록 연결. 1차 DB LIKE(pms/news q 파라미터) 또는 OpenSearch 도입과 함께 결정
   - pms vs search 호출 기준: 단건 정확 조회·쓰기·"내 것"(개인화+권한) = pms / 공개 다건 탐색(키워드·카테고리·섹션 목록·필터·정렬·집계) = search
   - CQRS: pms = 쓰기 원본(MySQL, 권한·개인화) / search = 읽기 최적화(OpenSearch). 동기화는 pms 쓰기 → 변경 이벤트(SQS/Kinesis) → indexer가 MySQL 읽어 문서화 → OpenSearch 인덱싱 (최종 일관성)
   - QueryDSL vs search 역할: QueryDSL은 관계형 복잡성(권한 한정 "내 것/정확"), search는 탐색 복잡성(풀텍스트·연관도·패싯, 공개 카탈로그 발견)
@@ -67,8 +64,8 @@
 - [ ] (Infra/DB) RDS MySQL → Lightsail MySQL 전환 검토 (요금 절감)
 - [ ] (Cache) Redis(Valkey) 도입 — 대규모 트래픽 가정 하 캐시 예시 (포트폴리오: 가정→결정 근거를 done.md에 기록)
   - [x] 인프라: ElastiCache Valkey(valkey-prod, cache.t4g.micro — 서버리스도 검토했으나 인스턴스형 확정) apply·엔드포인트 SSM 등록(spring.data.redis.host) + 로컬 compose.yaml(valkey:8) (완료, done.md)
-  - [x] 닉네임 캐시(api-v1·api-v2) — 레거시 infra/cache 스타일 이식 + v2 redis-py 미러(키·JSON 바이트 호환), UserNicknameCache 공용 cache-aside, 변경·탈퇴 시 DEL, prod env(CACHE_REDIS_HOST) tf 반영 (완료, done.md)
-  - [x] 뉴스 첫 페이지 캐시 — 무커서 응답 통째 cache-aside(TTL 3분) + worker 요약 시 키 전수 열거 UNLINK 무효화 (api-v1·v2·worker 완료, done.md)
+  - [x] 닉네임 캐시(api-v1) — 레거시 infra/cache 스타일 이식, UserNicknameCache 공용 cache-aside, 변경·탈퇴 시 DEL, prod env(CACHE_REDIS_HOST) tf 반영 (완료, done.md)
+  - [x] 뉴스 첫 페이지 캐시 — 무커서 응답 통째 cache-aside(TTL 3분) + worker 요약 시 키 전수 열거 UNLINK 무효화 (api-v1·worker 완료, done.md)
   - [ ] 캐시 히트율·응답시간 지표 → Grafana (before/after 실측)
   - 장애 시나리오 명시: cache-aside라 Redis 다운 시 DB fallback(성능 저하, 가용성 유지). validate-token 등 auth 상태는 캐시 금지(INACTIVE 즉시 차단 무력화 — 의도적 비적용 기록)
   - 후속 확장(별항 연계): 재발송 rate limit·인증코드 TTL 이관·refresh token 저장소·좋아요 카운터·ShedLock
@@ -83,13 +80,11 @@
   - [x] 프로젝트 부트스트랩 — React(web-v1 미러)·S3+CloudFront(admin.yologram.link)·CI (완료, done.md)
   - [x] 어드민 인증 — 방식 확정(변경): user와 분리된 admin_user 테이블 + 어드민 전용 JWT(secret·audience 분리). 이메일 인증 없음, 기존 어드민이 신규 어드민 추가(첫 어드민은 DB 수동 seed). News 어드민 API의 선행 작업 (하위 전체 완료)
     - [x] api-v1 — 어드민 생성(POST /ums/admin/admin-users, 어드민 토큰 가드) + 로그인·validate-token·logout(/ums/admin/auth/*) (완료, done.md)
-    - [x] api-v2 미러링 — 생성·로그인·validate-token·logout + 전용 JWT(ADMIN_JWT_SECRET) (완료, done.md)
-    - [x] api-v2 prod 인프라 — SSM 파라미터 + task definition secrets(ADMIN_JWT_SECRET) tf apply, api-v1과 동일 secret 값 복사, ECS 롤아웃 완료 (완료)
     - [x] Parameter Store에 yologram.auth.admin-jwt.secret 추가 — prod는 infra tf(PLACEHOLDER+ignore_changes) 경유, local은 수동 put-parameter (완료)
     - [x] prod DB에 admin_user 테이블 수동 DDL 실행 (완료)
     - [x] 어드민 웹 로그인·가드 연동 — LoginPage·AuthGate·RequireAuth(전 메뉴 보호)·로그아웃 + 유저 메뉴 서브탭(/ums/users 유저 관리·/ums/admin-users 어드민 관리) 골격 (완료, done.md)
     - [x] 어드민 웹 실서버 연동 검증 — 로그인/리다이렉트/서브탭/로그아웃/토큰 복원 브라우저 수동 확인 (완료)
-  - [x] 어드민 계정 관리 — 목록(offset 페이지네이션)·삭제 API(api-v1/v2, 자기 자신 삭제 금지) + admin-web 유저 관리 > 어드민 관리 실화면 (완료, done.md)
+  - [x] 어드민 계정 관리 — 목록(offset 페이지네이션)·삭제 API(api-v1, 자기 자신 삭제 금지) + admin-web 유저 관리 > 어드민 관리 실화면 (완료, done.md)
   - [x] 어드민 role(OWNER/ADMIN) — OWNER는 DB 직접 조작 전용(생성 API는 항상 ADMIN, role 변경 API 없음, OWNER 삭제 불가) + 웹 gold Tag 표시 (완료, done.md)
   - [x] 어드민 활성/비활성 — OWNER 전용 상태 토글(PATCH /{id}/status) + INACTIVE 로그인·검증 403 차단 + 웹 Switch/Tag 분기 (완료, done.md)
   - 회원/카테고리/게시글 관리 API는 아래 (UMS/CMS/PMS Admin) 항목과 연계
@@ -100,63 +95,60 @@
   - [ ] 소스 CRUD API(어드민 전용) + admin-web 소스 관리 화면
     - [x] api-v1 — /news/admin/tech/sources GET/POST/PATCH/DELETE, AdminTechNewsSource* (완료, done.md)
     - [x] admin-web — 뉴스 관리 > 기술 뉴스 > 소스 관리(/news/tech/sources) 화면: 목록·추가/수정 모달·삭제·활성 토글 (완료, done.md)
-    - [x] api-v2 미러링 — /api/v2/news/admin/tech/sources 4종 (완료, done.md)
   - [ ] 새 뉴스 유저 알림 — 요약 확정(SUMMARIZED/FAILED) + notified_at IS NULL 기준으로 발송 후 notified_at 기록(정확히 한 번·멱등). tech_news에 notified_at 컬럼 추가. 발송 채널(푸시/인앱)은 그때 결정
   - Discord 수집 알림은 개발자 모니터링용(임시) — 유저 알림 도입 후 yologram.discord.enabled=false로 비활성 또는 제거
-  - [x] 공개 뉴스 목록 조회 API (api-v1/v2) + 카테고리 마스터 통합·LLM 분류 (완료, done.md)
-  - [x] web TECH > 뉴스 더미 → 실연동 (web-v1/v2 — 칩·무한스크롤·마크다운 요약, 완료 done.md)
-  - [x] web 표기·라우트는 뉴스 기준 — web-v1/v2 라우트(/tech/news)·컴포넌트·메뉴 라벨(뉴스) (한때 뉴스 표기로 갔다가 2026-07-26 뉴스로 회귀)
+  - [x] 공개 뉴스 목록 조회 API (api-v1) + 카테고리 마스터 통합·LLM 분류 (완료, done.md)
+  - [x] web TECH > 뉴스 더미 → 실연동 (web-v1 — 칩·무한스크롤·마크다운 요약, 완료 done.md)
+  - [x] web 표기·라우트는 뉴스 기준 — web-v1 라우트(/tech/news)·컴포넌트·메뉴 라벨(뉴스) (한때 뉴스 표기로 갔다가 2026-07-26 뉴스로 회귀)
   - [ ] 어드민 뉴스 수정(요약 교정)/삭제 API + 화면
 - [ ] (Infra) n8n 제거 — Worker가 소스 6개 승계 + 요약 embed 알림까지 완전 대체 완료. n8n 워크플로 비활성화·인스턴스 정리만 남음
 - [ ] (Comment) 댓글
-  - [x] 댓글 작성 — post_comment 테이블(post_id FK 없이 인덱스 + app-level 검증, /comments/posts/{postId}), api-v1/v2, web-v1/v2 (완료, done.md)
-  - [x] 댓글 조회 (최신순/오래된순 정렬, 최신이 위 기본) — sort=latest|oldest 양방향 cursor 무한스크롤(20개/페이지), 더미 → 연동, api-v1/v2 + web-v1/v2 (완료, done.md). cursor 실사용 + offset 학습용 보존
-  - [x] 댓글 수정 — api-v1/v2, web-v1/v2 (본인 댓글 인라인 편집, 완료·done.md)
-  - [x] 내 댓글에 삭제 버튼 + 댓글 삭제 — api-v1/v2, web-v1/v2 (본인 댓글 삭제 버튼·확인 모달, 완료·done.md)
-  - [x] 게시글 삭제 시 연관 댓글 정리 — api-v1/v2 + web 캐시 제거 (완료, done.md)
+  - [x] 댓글 작성 — post_comment 테이블(post_id FK 없이 인덱스 + app-level 검증, /comments/posts/{postId}), api-v1, web-v1 (완료, done.md)
+  - [x] 댓글 조회 (최신순/오래된순 정렬, 최신이 위 기본) — sort=latest|oldest 양방향 cursor 무한스크롤(20개/페이지), 더미 → 연동, api-v1 + web-v1 (완료, done.md). cursor 실사용 + offset 학습용 보존
+  - [x] 댓글 수정 — api-v1, web-v1 (본인 댓글 인라인 편집, 완료·done.md)
+  - [x] 내 댓글에 삭제 버튼 + 댓글 삭제 — api-v1, web-v1 (본인 댓글 삭제 버튼·확인 모달, 완료·done.md)
+  - [x] 게시글 삭제 시 연관 댓글 정리 — api-v1 + web 캐시 제거 (완료, done.md)
   - [ ] 게시글 삭제 시 댓글 정리 비동기 이관 (SQS 워커) — 현재 동기 벌크 delete는 댓글이 극단적으로 많으면 응답 지연·행 잠금·replica 지연 유발. post-deleted 이벤트 발행 → worker가 청크(LIMIT N) 삭제·DLQ 재시도로 이관. CommentApiClient 구현 교체 지점. 회원탈퇴 soft delete의 SQS 워커 인프라와 공유 검토
   - 대댓글 지원 여부는 구현 시 결정
 - [ ] (PMS) 기술/정치/투자 섹션 게시글 분리
-  - [x] tech 분리 — 테이블 tech_post/tech_post_category/tech_post_category_mapping/tech_post_comment + api-v1/v2 섹션별 완전 분리 (완료, done.md — 이후 domain/{도메인}/{섹션} 구조로 재배치). invest/politics는 게시판 오픈 시 동일 세트 복제
-  - [x] web-v1/v2 댓글 API 경로 전환 — section 인자 추가로 정식 경로(/comments/{section}/...) 사용, 쿼리키 [comments, section, postId]로 통일 (완료, done.md)
-  - [x] api-v1 LegacyCommentResource·api-v2 legacy 댓글 라우터 제거 (완료 — web 신경로 배포 확인 후 즉시 제거, 비공개 서비스라 유예 생략)
+  - [x] tech 분리 — 테이블 tech_post/tech_post_category/tech_post_category_mapping/tech_post_comment + api-v1 섹션별 완전 분리 (완료, done.md — 이후 domain/{도메인}/{섹션} 구조로 재배치). invest/politics는 게시판 오픈 시 동일 세트 복제
+  - [x] web-v1 댓글 API 경로 전환 — section 인자 추가로 정식 경로(/comments/{section}/...) 사용, 쿼리키 [comments, section, postId]로 통일 (완료, done.md)
+  - [x] api-v1 LegacyCommentResource 제거 (완료 — web 신경로 배포 확인 후 즉시 제거, 비공개 서비스라 유예 생략)
   - [x] legacy 테이블 정리 — 델타 마이그레이션 → 배포·검증 → *_legacy rename → DROP까지 완료
-  - [ ] api-v2 createdAt UTC 저장 이슈 — 신규 작성 시 v1은 KST, v2는 UTC로 저장됨 (분리 전부터 존재하던 차이). v2 프로세스 타임존/DB 세션 타임존 정합 필요
 - [ ] (Notification) 웹 알림 — 모바일 앱 푸시(FCM/APNs) 대신 웹 기반 알림 처리 (세부는 진행 시 결정)
 - [ ] (web) invest/politics 피드 연동
   - [ ] web-v1
-  - [ ] web-v2
 - [ ] (UMS) Refresh Token
-  - [ ] api-v1 / api-v2 (발급·POST /ums/auth/refresh 재발급·저장/검증·로그아웃 시 폐기·테스트/Swagger)
-  - [ ] web-v1 / web-v2 (login 시 저장, 401 시 재발급 후 재요청)
+  - [ ] api-v1 (발급·POST /ums/auth/refresh 재발급·저장/검증·로그아웃 시 폐기·테스트/Swagger)
+  - [ ] web-v1 (login 시 저장, 401 시 재발급 후 재요청)
 - [ ] (UMS/Admin) 회원 관리
-  - [ ] api-v1 / api-v2 (GET /ums/admin/users, GET/PATCH/DELETE /{uid}, ADMIN 권한, 테스트/Swagger)
+  - [ ] api-v1 (GET /ums/admin/users, GET/PATCH/DELETE /{uid}, ADMIN 권한, 테스트/Swagger)
   - [ ] web-admin (회원정보 조회 등)
 - [ ] (CMS/Admin) 카테고리 관리 — tech_category 단일 마스터 (게시판·뉴스·LLM 어휘·칩 공용)
-  - [ ] api-v1 / api-v2 (POST/DELETE/GET /cms/admin/{section}/categories)
+  - [ ] api-v1 (POST/DELETE/GET /cms/admin/{section}/categories)
   - 삭제 정책 확정: 기본 is_active=false 비활성(칩·작성·LLM 어휘 제외, 기존 표시 유지). hard delete는 post/news 매핑 벌크 정리 동반(무FK — 앱 책임). done.md 설계 근거 참조
 - [ ] (PMS/Admin) 게시글 관리
-  - [ ] api-v1 / api-v2 (GET /admin/posts, GET/DELETE /{id})
-- [ ] (web) 설정 — 알림 설정 페이지 (web-v1 / web-v2)
-- [ ] (web) 설정 — 다크 모드 (web-v1 theme + 설정 저장, web-v1/v2 설정 페이지)
-- [ ] (web) 설정 — 저장한 글 페이지 (web-v1 / web-v2)
-- [ ] (web) 커뮤니티 확장: 팔로우/리포스트/공유/이모지/정렬/작성 툴바 (web-v1 / web-v2)
-- [x] (web) 로그인 리다이렉트(returnTo) + 미인증 진입점 로그인 유도 (web-v1 / web-v2 완료, done.md)
-  - [x] 하트·댓글 진입점 완료: useRequireAuth 공용 훅 — 클릭 시 "로그인이 필요해요" 모달 → 로그인 이동(returnTo: v1 state / v2 쿼리+오픈 리다이렉트 방지) → 성공 시 원위치 복귀 (done.md)
+  - [ ] api-v1 (GET /admin/posts, GET/DELETE /{id})
+- [ ] (web) 설정 — 알림 설정 페이지 (web-v1)
+- [ ] (web) 설정 — 다크 모드 (web-v1 theme + 설정 저장, web-v1 설정 페이지)
+- [ ] (web) 설정 — 저장한 글 페이지 (web-v1)
+- [ ] (web) 커뮤니티 확장: 팔로우/리포스트/공유/이모지/정렬/작성 툴바 (web-v1)
+- [x] (web) 로그인 리다이렉트(returnTo) + 미인증 진입점 로그인 유도 (web-v1 완료, done.md)
+  - [x] 하트·댓글 진입점 완료: useRequireAuth 공용 훅 — 클릭 시 "로그인이 필요해요" 모달 → 로그인 이동(returnTo: v1 state) → 성공 시 원위치 복귀 (done.md)
   - [x] 잔여 진입점 확장 완료: 글쓰기 진입 버튼 requireAuth('/tech/community/write') 모달, RequireAuth 보호 라우트 전체(8곳) returnTo 전달, 댓글은 포커스 시점 유도로 전환(YouTube 패턴 — 제출 시점의 draft 유실 문제 소멸, blur 처리·등록 가드는 안전망 유지)
   - 공통 인프라(returnTo)를 먼저 갖춘 뒤 각 진입점에 일괄 적용
 - [ ] (web-v1) 인증 게이팅
-- [ ] (UMS) 운영 보강 — 이메일 인증·비밀번호 찾기 (api-v1/v2 공통)
+- [ ] (UMS) 운영 보강 — 이메일 인증·비밀번호 찾기 (api-v1)
   - [ ] 코드 해시 저장, 시도 횟수 제한/잠금
   - [ ] 발송 재발송 최소 간격 제한 (최근 발송 후 N초 이내 429)
-  - [ ] web 코드 발송 버튼 재발송 쿨다운 (web-v1/v2, localStorage)
+  - [ ] web 코드 발송 버튼 재발송 쿨다운 (web-v1, localStorage)
 - [ ] (PMS/Comment) 게시글·댓글 soft delete 전환 — 하드 삭제 대신 status=DELETED(+deleted_date) 변경 (유저는 아래 회원탈퇴 항목과 한 방향)
-  - [ ] post·post_comment에 status/deleted_date 컬럼, 삭제 API는 status 변경으로 (api-v1/v2)
+  - [ ] post·post_comment에 status/deleted_date 컬럼, 삭제 API는 status 변경으로 (api-v1)
   - [ ] 모든 조회에 DELETED 필터 — 피드 커서/내 글/상세/댓글 목록/exists 검증/count. 하나라도 누락 시 삭제 글 노출 버그 → 전환 시 일괄 점검 + rules.md에 규칙화
   - [ ] 실제 정리는 Worker 유예 후 하드삭제/익명화 배치로 (비동기 워커 구성과 한 세트 — 삭제 요청은 UPDATE 한 건이라 대량 댓글 부하 문제도 해소)
   - 댓글은 대댓글 도입 시 "삭제된 댓글입니다" 표시로 스레드 보존 가능
 - [ ] (UMS) 회원탈퇴 soft delete 전환
-  - [ ] api-v1 / api-v2 (status=DELETED + deletedDate, 탈퇴 유저 login/validate 차단 USER_WITHDRAWN 403)
+  - [ ] api-v1 (status=DELETED + deletedDate, 탈퇴 유저 login/validate 차단 USER_WITHDRAWN 403)
   - [ ] 유예기간 후 PII 익명화/하드삭제 배치, email 재가입 정책
   - [ ] 연관 데이터 정리 비동기(이벤트/큐) — 게시글 도메인 추가 후
   - [ ] 조회 시 DELETED 유저 데이터 필터링
@@ -167,7 +159,7 @@
     - 2차(비동기 연관 삭제) 옵션:
       - SQS 이벤트 + 워커 (권장, 확장성): "user-deleted" 발행 → 워커가 도메인별 배치 삭제, 실패 시 DLQ 재시도
       - 배치 잡 (간단): DELETED 유저를 주기 스캔해 청크 삭제, 별도 인프라 최소
-      - 앱 내 @Async/BackgroundTasks (소규모/임시): 요청과 분리하나 인스턴스 종속 → 배포/장애 시 유실 위험, 대량 부적합
+      - 앱 내 @Async (소규모/임시): 요청과 분리하나 인스턴스 종속 → 배포/장애 시 유실 위험, 대량 부적합
     - 대량 삭제는 청크(LIMIT N) 단위 반복으로 락/replica 지연 완화. 보관 의무 데이터는 익명화·유예기간(복구) 검토(soft delete면 자연 지원)
     - 권장: soft delete 즉시 응답 + SQS 워커 도메인별 청크 삭제 (규모 작으면 배치 잡으로 시작)
 - [ ] (api-v1) QueryDSL 학습 예제 (legacy 이식, 토이/공부용)
@@ -176,17 +168,13 @@
   - [ ] D. 벌크 update: 좋아요/조회수 증가 (count 도메인 도입 시)
   - [ ] E. 기간별 글 조회: between/goe/loe 범위 조건
   - A(내 글 목록)는 위 "내 글 목록" 항목에서 구현. legacy BoardCustomRepository 기법, cross-domain join은 ApiClient로 회피(C는 예외)
-- [ ] (Infra) GitHub Actions 빌드 캐시 적용 (api-v2, web-v2 — Docker 레이어 캐시)
 - [ ] (api-v1) ECS 헬스체크 설정 (actuator 의존성 + Task Definition healthCheck)
 - [ ] (Infra) 신규 테이블 추가 시 RDS DDL·인덱스 직접 실행 (validate 모드 — 현재 테이블은 적용 완료)
-- [ ] (web-v2/Observability) 운영: staging/prod OTEL secret 주입, Grafana Tempo trace 수신 확인
-- [ ] (web-v2) 학습·검토: 서버/클라이언트 컴포넌트 이해, cookie 토큰 전환 시 middleware route 보호, route group 구조
-- [ ] (api-v1, api-v2) MSA 전환
+- [ ] (api-v1) MSA 전환
 
 ## 보류/제외 (현재 범위 밖)
 - [ ] (UMS) OAuth 로그인 (Gmail, Kakao)
 - [ ] (UMS) 프로필 이미지 업로드
-- [ ] (web-v2/Observability) browser RUM, client-side tracing, logs, custom metrics
 - [ ] (Infra/Security) 인프라 보안 강화 — 자동 보안 리뷰(2026-08-13) 지적분 중 실질 항목 2개. 즉시 침해 경로는 아니라 우선순위 낮게
   - [ ] RDS 자동 백업: backup_retention_period 0 → 7일 (프리티어 스냅샷 20GB 무료 범위). 보안보다 가용성 — 지금은 실수로 지우면 복구 수단이 없다. skip_final_snapshot=true도 함께 검토
   - [ ] RDS publicly_accessible=true 재검토 — SG가 VPC CIDR만 허용해 실제 도달은 막혀 있으나(3306 외부 접속 불가 실측), SG 규칙 실수 하나로 노출되는 구조. 프라이빗 서브넷 이전은 로컬 접근 방식 변경이 필요해 함께 판단

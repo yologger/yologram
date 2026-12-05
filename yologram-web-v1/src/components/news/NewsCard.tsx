@@ -8,7 +8,7 @@ interface Props {
   news: News
 }
 
-/** 뉴스 카드 — 뉴스 피드와 검색 결과가 공유한다 (web-v2 components/news/NewsCard와 대응) */
+/** 뉴스 카드 — 뉴스 피드와 검색 결과가 공유한다 */
 export default function NewsCard({ news }: Props) {
   return (
     <div className={styles.card}>

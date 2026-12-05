@@ -1,14 +1,14 @@
 # 기능 구현 시 따라야 할 내용
 
 ### API 경로 규칙
-- /api/{v1|v2}/ums/ (유저), /pms/{section}/ (게시글), /cms/{section}/categories (카테고리)
+- /api/v1/ums/ (유저), /pms/{section}/ (게시글), /cms/{section}/categories (카테고리)
 - /comments/{section}/ (댓글 — 테이블 분리로 섹션 필수. 구경로 /comments/는 deprecated 위임, web 전환 후 제거), /count/ (카운트, 예약)
 - 코드 패키지는 도메인 우선: domain/{도메인}/{섹션} (예: pms/tech, cms/tech, comment/tech, news/tech — MSA 분리 시 도메인 패키지째 이관, API 경로 /pms/{section}과 정합). 섹션(tech/invest/politics)은 경로 세그먼트이자 테이블 접두사이자 패키지의 섹션 세그먼트. 섹션별 코드는 완전 분리(공통 베이스 금지), 신규 섹션 = 테이블·코드 세트 복제(예: domain/pms/invest + InvestPostResource + /pms/invest/posts)
 - 어드민: 도메인 경로 뒤 admin 세그먼트 → /{domain}/admin/... (게이트웨이 라우팅과 일관). 톱레벨 domain/admin 금지 — 어드민은 역할이지 도메인이 아니며, 전 도메인 repository를 관통해 경계 규칙 위반. 코드는 별도 admin 하위 패키지 없이 각 도메인 평면 구조에 클래스명 Admin 접두사(AdminUserService 등)로 구분
 
 ### 클라이언트 IP
 
-- 원 클라이언트 IP는 X-Client-Ip 헤더에서 읽는다(v1 ClientIpResolver / v2 resolve_client_ip) — API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고, X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐이라 통합에서 `overwrite:header.X-Client-Ip`로 주입한다(yologram-infra api-v1·v2 integration)
+- 원 클라이언트 IP는 X-Client-Ip 헤더에서 읽는다(ClientIpResolver) — API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고, X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐이라 통합에서 `overwrite:header.X-Client-Ip`로 주입한다(yologram-infra api-v1 integration)
 - overwrite여야 한다 — append면 클라이언트가 보낸 위조값이 앞에 남아 첫 값을 읽는 로직이 속는다. IP를 카운트 dedup 키로 쓰는 한 이건 조회수 조작 경로다
 - 해석 순서는 X-Client-Ip → X-Forwarded-For 첫 값 → remoteAddr — XFF 폴백은 CloudFront·ALB 경로용으로 남긴다
 
@@ -23,7 +23,7 @@
 - yologram 예: "내 글 목록"(section·작성자 필터 + 카테고리 조인 + 페이지네이션) = pms + QueryDSL / 공개 섹션 피드·키워드 검색 = search
 - 구현 메모: PostRepositoryImpl.findPostsBySection이 첫 QueryDSL 사용처 — 동적 조건(categoryId/cursor) + EXISTS 서브쿼리 + keyset
 - 함정: enum을 담는 패키지명에 `enum`(Java 예약어) 금지. QueryDSL APT가 `import ...enum.Xxx`를 생성 못 해 해당 enum 필드가 Q클래스에서 통째 누락됨(다른 타입 필드는 정상). cms.enum → cms.enums로 해결. ums.enum도 동일 잠재 이슈(현재 QueryDSL 미사용이라 보류)
-- 함정: 게시글 수정 시 카테고리 매핑 교체(전체 삭제 후 재삽입)는 JPA(api-v1)에서 derived `deleteByPostId`를 쓰면 flush 순서상 insert가 delete보다 먼저 나가 uk_post_category(post_id, category_id) 충돌(1062). `@Modifying` 벌크 delete로 즉시 삭제 후 재삽입할 것. SQLAlchemy(api-v2)는 `.delete()`가 즉시 실행이라 무관. delete+insert는 같은 트랜잭션이라 중간 상태 노출·부분 실패 없음
+- 함정: 게시글 수정 시 카테고리 매핑 교체(전체 삭제 후 재삽입)는 JPA(api-v1)에서 derived `deleteByPostId`를 쓰면 flush 순서상 insert가 delete보다 먼저 나가 uk_post_category(post_id, category_id) 충돌(1062). `@Modifying` 벌크 delete로 즉시 삭제 후 재삽입할 것. delete+insert는 같은 트랜잭션이라 중간 상태 노출·부분 실패 없음
 
 ### MSA 
 -  지금은 모놀리틱이나 추후 MSA로 전환 예정이라, 가능하면 아래 내용을 참고하여 MSA 전환이 쉬운 구조로 구현
@@ -40,15 +40,15 @@
 - 카운트 갱신은 원자 쿼리로만 — INSERT...ON DUPLICATE KEY UPDATE(+1) / 가드 UPDATE(count>0, -1). "엔티티 읽고 ±1 후 save"는 lost update 레이스라 금지 (레거시 방식 답습 금지)
 - 1:1 카운트 테이블(post_id PK)은 대상 도메인 소유(pms) — 타 도메인(comment 등)의 갱신은 ApiClient 경유. count 0 row는 삭제하지 않음(조회 coalesce가 0 처리)
 - 목록·상세 조회는 leftJoin+ON 명시(무FK)+coalesce(0) — 1:1이라 row 뻥튀기 없음. 고빈도 쓰기 카운트(조회수)는 동기 갱신 대신 이벤트 스트리밍(Kinesis→worker 적재, done.md)
-- 토글류(좋아요 등 "누가"가 필요한 카운트)는 이력(UNIQUE(대상,uid))+카운트 분리 — 이력이 진실, API는 멱등(중복/무상태 호출 no-op 200). 이력 삽입은 INSERT IGNORE(v2는 insert().prefix_with("IGNORE")) 한 문장 — save 후 uk 예외 catch는 Hibernate 세션 오염이라 금지. 카운트 증감은 이력 변경 행수(1/0)로만 분기
+- 토글류(좋아요 등 "누가"가 필요한 카운트)는 이력(UNIQUE(대상,uid))+카운트 분리 — 이력이 진실, API는 멱등(중복/무상태 호출 no-op 200). 이력 삽입은 INSERT IGNORE 한 문장 — save 후 uk 예외 catch는 Hibernate 세션 오염이라 금지. 카운트 증감은 이력 변경 행수(1/0)로만 분기
 - 쓰기 주체가 worker인 카운트(조회수)는 API에 읽기 전용 엔티티만 둔다 — 증감 리포지토리를 만들지 않는다(동기 갱신 경로가 생기면 이벤트 파이프라인과 이중 소스가 된다). 갱신은 이력 적재와 같은 트랜잭션에서 worker가 수행
 - 게시글 응답의 카운트는 metrics 객체로 중첩(metrics: {commentCount, likeCount, viewCount, likedByMe}) — 새 카운트(viewCount 등)는 metrics에 필드 추가(무브레이킹). 평면 카운트 필드 신설 금지. tech_post의 like_count·comment_count 컬럼은 사장(매핑 제거됨 — drop 예정, 참조 금지)
-- 개인화 값(likedByMe)은 카운트 프로젝션에 넣지 않고 service에서 이력 조회(상세 exists·목록 IN 배치). 공개 GET에서 개인화가 필요하면 선택 인증(v1 @OptionalAuthenticatedUser / v2 get_optional_authenticated_user) — 헤더 없으면 비로그인, 있으면 검증(무효 401)
+- 개인화 값(likedByMe)은 카운트 프로젝션에 넣지 않고 service에서 이력 조회(상세 exists·목록 IN 배치). 공개 GET에서 개인화가 필요하면 선택 인증(@OptionalAuthenticatedUser) — 헤더 없으면 비로그인, 있으면 검증(무효 401)
 
 ### 이벤트 스트리밍 (Kinesis)
 
 - 조회 이벤트는 섹션별로 스트림을 나누지 않는다 — 스트림 하나 + 페이로드 section 필드로 분기(과금 단위가 샤드라 스트림 분리는 비용 배수). 스트림을 나눌 근거는 샤드 한계 초과·보관/보안 경계 상이·head-of-line 차단뿐
-- 설정 경로는 발행·구독 대칭 — 발행 yologram.events.publish.{이벤트}.{enabled,stream} / 구독 yologram.events.subscribe.{이벤트}.enabled. 둘 다 enabled 기본값 false(로컬·테스트가 prod 스트림·체크포인트를 건드리지 않게)이고 prod 프로파일에서만 켠다. api-v2는 yaml이 없어 pydantic-settings 평면 대문자 매핑으로 대응(POST_VIEW_PUBLISH_ENABLED/POST_VIEW_PUBLISH_STREAM)
+- 설정 경로는 발행·구독 대칭 — 발행 yologram.events.publish.{이벤트}.{enabled,stream} / 구독 yologram.events.subscribe.{이벤트}.enabled. 둘 다 enabled 기본값 false(로컬·테스트가 prod 스트림·체크포인트를 건드리지 않게)이고 prod 프로파일에서만 켠다
 - enabled=true인데 대상(stream)이 비면 warn 로그를 남긴다 — 조용히 스킵하면 발행이 0건인 이유를 알 수 없다
 - 발행·구독 코드는 domain/{도메인}/{섹션}/{publisher|subscriber}/{수단} — 수단은 event(스트림·Kinesis) / message(SQS). 의미(도메인 이벤트 vs 명령)가 아니라 전송 수단 기준이다. 이벤트 계약 클래스도 같은 자리에 둔다(api-v1 publisher/event/PostViewEvent, worker subscriber/event/PostViewEvent — 문자열 계약이라 한쪽 변경 시 양쪽 동시 수정). SDK 클라이언트 빈·프로퍼티 클래스는 config/에 남긴다(SesConfig·RedisConfig와 같은 층)
 - 발행은 실패를 삼킨다(사용자 응답이 스트림 장애로 깨지지 않게) — 대신 소비 쪽이 at-least-once를 전제로 멱등해야 한다. 멱등 키는 발생 시각(occurredAt) 기준으로 만들 것(처리 시각 기준이면 재처리 때 키가 달라져 멱등이 깨진다)
@@ -95,7 +95,7 @@
 - trackTotalHits를 켠다 — 기본값이면 10000건에서 카운트가 고정돼 마지막 페이지가 틀어진다
 - 텍스트 필드는 nori(형태소) + standard(단어 통째) 두 분석기로 색인하고 검색은 둘 다 본다 — nori는 사전에 없는 외래어를 문맥마다 다르게 쪼갠다(실측: "마이그레이션"이 그레|이 / 마이|그레|이 / 마|이|그레이|션). 조사·어미 처리는 nori가, 외래어·고유명사는 standard가 담당한다
 - multi_match는 operator를 AND로 둔다 — 기본값(OR)이면 nori가 만든 한 글자 토큰("이") 하나에 무관한 글이 대량 매칭된다(실측: "마이그레이션" 56건 → 2건). 조사 포함 검색("검색 기능을")은 AND에서도 그대로 동작한다
-- 검색 비활성(opensearch.main.enabled=false) 환경에서는 503 SEARCH_UNAVAILABLE로 응답한다 — 조건부 빈·조건부 라우터로 경로를 없애면 404가 되어 "없는 경로"로 오해된다. api-v1은 @Lazy 빈 + ObjectProvider로 늦게 만들고 서비스가 판정, api-v2는 클라이언트가 lru_cache로 lazy라 라우터를 항상 등록한다
+- 검색 비활성(opensearch.main.enabled=false) 환경에서는 503 SEARCH_UNAVAILABLE로 응답한다 — 조건부 빈·조건부 라우터로 경로를 없애면 404가 되어 "없는 경로"로 오해된다. api-v1은 @Lazy 빈 + ObjectProvider로 늦게 만들고 서비스가 판정한다
 - 애플리케이션은 alias만 참조한다(tech-post-index) — 실제 인덱스명(-v1)을 쓰면 v2 재색인 후 alias 이동으로 무중단 전환하는 전략이 깨진다
 
 - 실시간 색인은 배치 끝에 한 번만 한다 — 뉴스 요약처럼 건별 트랜잭션이 도는 배치에서는 건별로 색인하면 bulk 왕복이 건수만큼 늘고 아직 커밋되지 않은 건을 읽을 수 있다. 색인 실패는 삼키고 로그만 남긴다(원본은 DB에 있고 어드민 인덱싱이 보험)
@@ -108,7 +108,6 @@
 - Executor 빈이 둘 이상이면 Spring이 @Async 기본을 정하지 못한다 — AsyncConfigurer.getAsyncExecutor()로 지정할 것
 - 전용 풀은 @Bean(defaultCandidate = false)로 등록 — 타입 기반 자동 주입 후보에서 빼 기본 풀과 섞이지 않게 한다
 - @Async에 올리는 작업은 결과를 아무도 기다리지 않는 것만. 예외가 호출자에게 전달되지 않으므로 메서드 안에서 runCatching으로 직접 잡아 남긴다(기본 핸들러에 맡기면 어디까지 처리됐는지 알 수 없다). 큐가 인메모리라 인스턴스가 죽으면 대기분이 사라진다 — 유실되면 곤란한 작업은 SQS로
-- api-v2는 FastAPI BackgroundTasks가 대응한다 — 예외가 호출자에게 가지 않는 점이 같으므로 동기 메서드는 실패를 전파하고 백그라운드 진입점만 삼킨다
 - SQS 리스너 안에서는 쓰지 않는다 — 예외가 리스너 밖에서 발생해 수동 ack·가시성 제어가 무력화된다(레거시 BoardIndexingHandler의 결함). 리스너는 이미 별도 스레드 풀에서 돈다
 
 ### 구조 (config 패키지)
@@ -118,11 +117,11 @@
 
 ### 캐시 (Valkey)
 
-- 키 스킴 {도메인 prefix}:v1:{엔티티}:{식별자} — 정의는 각 API infra/cache의 Cache 팩토리(v1 Cache.kt / v2 cache.py). v1·v2가 같은 키·JSON(camelCase, ensure_ascii=False)을 공유하므로 한쪽 변경 시 반드시 양쪽 동시 수정
-- 뉴스 첫 페이지 키(news:tech:v1:first-page:{categoryId|all}:{size})는 worker TechNewsFirstPageCacheInvalidator의 UNLINK 전수 열거와 문자열 계약 — 키 스킴·size 상한(50) 변경 시 api-v1·v2·worker 3곳 동시 수정
+- 키 스킴 {도메인 prefix}:v1:{엔티티}:{식별자} — 정의는 api-v1 infra/cache의 Cache 팩토리(Cache.kt)
+- 뉴스 첫 페이지 키(news:tech:v1:first-page:{categoryId|all}:{size})는 worker TechNewsFirstPageCacheInvalidator의 UNLINK 전수 열거와 문자열 계약 — 키 스킴·size 상한(50) 변경 시 api-v1·worker 2곳 동시 수정
 - 캐시에는 파생 데이터만(원본은 항상 MySQL) — 최악의 불일치는 flush로 복구 가능해야 한다. auth 상태 캐시 금지(INACTIVE 즉시 차단 무력화)
 - 무효화 방식 기준: 키 공간이 열거 가능하면 DEL(UNLINK) 전수 열거 — SCAN 금지(전체 keyspace 순회라 무관한 키 증가에 비용 동반). 열거 불가능하면 버전 키(INCR) 검토
-- 로컬 Redis는 localhost:16379 (brew redis — v1·worker application-local.yaml, v2 .env)
+- 로컬 Redis는 localhost:16379 (brew redis — v1·worker application-local.yaml)
 
 ### Worker (yologram-worker)
 - 워커 작업은 FARGATE_SPOT 중단(2분 경고 후 종료·재기동)을 전제로 멱등·재시도 가능하게 설계 (예: RSS 수집은 중복 방지 키, 삭제류는 청크 반복)

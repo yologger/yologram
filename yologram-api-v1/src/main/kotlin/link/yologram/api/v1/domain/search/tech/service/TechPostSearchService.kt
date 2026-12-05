@@ -42,7 +42,7 @@ class TechPostSearchService(
         sort: TechSearchSort,
         viewerUid: Long?,
     ): ApiEnvelopPage<TechPostSummaryResponse> {
-        // 설정이 없는 환경(로컬·테스트 기본)에서는 엔진에 붙지 않고 503으로 끊는다 (api-v2와 동일)
+        // 설정이 없는 환경(로컬·테스트 기본)에서는 엔진에 붙지 않고 503으로 끊는다
         if (!openSearchProperties.enabled) throw SearchUnavailableException()
 
         val trimmed = keyword.trim()

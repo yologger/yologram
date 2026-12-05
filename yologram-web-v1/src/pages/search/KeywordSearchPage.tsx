@@ -11,7 +11,7 @@ interface KeywordSearchPageProps {
 }
 
 /**
- * 섹션 공용 키워드 검색 결과 페이지 (web-v2 SectionKeywordPage 미러).
+ * 섹션 공용 키워드 검색 결과 페이지.
  *
  * 검색 대상별로 탭을 나눈다(커뮤니티·뉴스). 한 목록에 섞지 않는 이유는 스키마가 다르고
  * _score를 인덱스 간 비교할 수 없기 때문이다 — 각 탭이 자기 페이징·정렬을 갖는다.

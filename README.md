@@ -3,7 +3,6 @@
 모노레포 기반 프로젝트
 
 - [https://web.v1.yologram.link/](https://web.v1.yologram.link/): React.js + Spring Boot MVC
-- [https://web.v2.yologram.link/](https://web.v2.yologram.link/): Next.js + FastAPI
 - 테스트 계정: `tester0@yologram.link` / `tester0@`
 
 ## 아키텍처 디자인
@@ -14,24 +13,18 @@ flowchart LR
 
     Client -- "web.v1.yologram.link" --> CloudFront
     Client -- "admin.yologram.link" --> CloudFrontAdmin
-    Client -- "api.yologram.link<br/>web.v2.yologram.link" --> APIGW
+    Client -- "api.yologram.link" --> APIGW
 
     subgraph AWS
         CloudFront --> S3["yologram-web-v1</br> (S3)"]
         CloudFrontAdmin --> S3Admin["yologram-admin-web</br> (S3)"]
         APIGW["API Gateway"]
         APIGW -- "/api/v1/*" --> ECS_API_V1["yologram-api-v1:5000</br> (ECS Fargate)"]
-        APIGW -- "/api/v2/*" --> ECS_API_V2["yologram-api-v2:5000</br> (ECS Fargate)"]
-
-        APIGW -- "/* (catch-all)" --> ECS_WEB_V2["yologram-web-v2:3000</br> (ECS Fargate)"]
 
         ECS_API_V1 --> RDS[(RDS MySQL)]
-        ECS_API_V2 --> RDS
         ECS_API_V1 --> VALKEY["ElastiCache</br> (Redis)"]
-        ECS_API_V2 --> VALKEY
 
         ECS_API_V1 -- "publish" --> MQ[["SQS/Kinesis"]]
-        ECS_API_V2 -- "publish" --> MQ
 
         ECS_WORKER["yologram-worker<br/> (ECS Fargate)"]
         MQ -. "consume" .-> ECS_WORKER
@@ -39,7 +32,6 @@ flowchart LR
         OPENSEARCH[("OpenSearch</br> (Lightsail)")]
         ECS_WORKER -- "index" --> OPENSEARCH
         ECS_API_V1 -- "search" --> OPENSEARCH
-        ECS_API_V2 -- "search" --> OPENSEARCH
     end
 ```
 
@@ -54,11 +46,7 @@ Overview
 
 ## 프로젝트 & 기술 스택
 - `yologram-api-v1`: Spring Boot MVC + Kotlin ([기술 스택](yologram-api-v1/README.md))
-- `yologram-api-v2`: FastAPI + Python ([기술 스택](yologram-api-v2/README.md))
-    - 스터디 목적으로 api-v1을 Python 기반으로 구현
 - `yologram-web-v1`: React + TypeScript ([기술 스택](yologram-web-v1/README.md))
-- `yologram-web-v2`: Next.js + TypeScript ([기술 스택](yologram-web-v2/README.md))
-    - 스터디 목적으로 web-v1을 Next.js 기반으로 구현
 - `yologram-worker`: Spring Boot + Kotlin ([기술 스택](yologram-worker/README.md))
     - SQS 비동기 처리
     - Kinesis stream 처리

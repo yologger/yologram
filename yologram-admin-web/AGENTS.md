@@ -25,7 +25,7 @@ React 기반 어드민 웹. 유저/카테고리/게시글/뉴스 관리 기능�
 ## 작업 규칙
 
 - web-v1과 동일 스택·컨벤션 유지 (React 19, antd 6, react-query, jotai, react-router 7)
-- 테마 컬러는 파란 계열 (#1677ff, hover #4096ff, active #0958d9) — web-v1 초록(#08979c)·web-v2 핑크(#e7689a)와 서비스별 구분
+- 테마 컬러는 파란 계열 (#1677ff, hover #4096ff, active #0958d9) — web-v1 초록(#08979c)과 서비스별 구분
 - UI 컴포넌트는 Ant Design을 우선 사용하고, 커스텀 필요 시 CSS Modules 사용
 - 반응형은 useIsMobile 훅으로 분기 (breakpoint: 768px, web-v1 동일 훅). 어드민은 모바일에서 하단 탭바 대신 토글 Drawer 사이드바 사용
 - 페이지별 디렉토리로 관리 (pages/users/, pages/posts/ 등 — 기능 구현 시 생성)

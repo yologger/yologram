@@ -55,7 +55,7 @@ class TechPostSearchServiceTest {
 
         @Test
         fun `검색 설정이 없으면 503 예외를 던지고 질의하지 않는다`() {
-            // 조건부 빈으로 막으면 404가 되어 "없는 경로"로 오해된다 — api-v2와 같이 503으로 알린다
+            // 조건부 빈으로 막으면 404가 되어 "없는 경로"로 오해된다 — 503으로 알린다
             val disabled = TechPostSearchService(
                 OpenSearchProperties(enabled = false),
                 searchRepository,

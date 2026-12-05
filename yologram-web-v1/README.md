@@ -17,16 +17,6 @@ React 기반 하이브리드 웹 애플리케이션. 투자/정치/기술 서비
 - [https://web.v1.yologram.link/](https://web.v1.yologram.link/): React.js + Spring Boot MVC
 - 테스트 계정: `tester0@yologram.link` / `tester0@`
 
-## React ↔ Next.js 비교 (학습 목적)
-
-web-v2(Next.js)와 동일 기능을 React로 구현한 비교 학습용 프로젝트.
-
-- 라우팅: React Router(코드 기반) vs App Router(파일 기반)
-- 환경변수: `VITE_` prefix vs `NEXT_PUBLIC_`
-- 빌드: Vite 정적 파일 vs Next.js node 서버
-- 배포: S3 + CloudFront vs node server
-- SSR: React는 CSR only, Next.js는 SSR/SSG 가능
-
 ## 실행
 
 ```bash

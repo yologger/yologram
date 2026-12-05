@@ -1,20 +1,20 @@
 # 구현 기능, 설계 근거
 
-> 전 프로젝트(api-v1/api-v2/web-v1/web-v2)의 구현 기능과 설계 근거를 한 곳에서 관리. 앞으로 할 일은 todos.md.
-> 백엔드는 api-v1(Spring Boot/Kotlin)·api-v2(FastAPI/Python) 미러링, 프론트는 web-v1(React)·web-v2(Next.js) 미러링. 별도 표기 없으면 각 계층 양쪽 공통.
-> api-v2는 api-v1을 FastAPI로 미러링한 비교학습용(객체지향·Layered·DI 적용), web-v1은 web-v2와 동일 기능의 React 비교학습용.
+> 전 프로젝트(api-v1/web-v1/admin-web/worker)의 구현 기능과 설계 근거를 한 곳에서 관리. 앞으로 할 일은 todos.md.
+> 백엔드는 api-v1(Spring Boot/Kotlin)·worker(Spring Boot/Kotlin), 프론트는 web-v1(React)·admin-web(React).
+> api-v2(FastAPI)·web-v2(Next.js)는 2026-12 제거 — 그 이전 미러링 기록은 git 이력 참조.
 > docs/는 메인(루트) 에이전트만 갱신. 서브에이전트는 read-only(참고만).
 
 ---
 
 ## 구현 완료
-- [x] (Observability) Grafana Cloud OTLP direct push (api-v1/v2 logs·metrics·traces, web-v2 server-side trace + metrics)
+- [x] (Observability) Grafana Cloud OTLP direct push (api-v1 logs·metrics·traces)
 - [x] (CI/CD) GitHub Actions(ECR push → ECS 재배포), Discord 알림(env + jq로 셸 인젝션 회피)
 - [x] (UMS) 회원가입 + 이메일 인증
   - [x] AWS SES를 통한 이메일 발송
   - 6자리 코드(5분 유효) 인증 후 가입. EmailSender로 발송 추상화(개발 Stub 로그 / 운영 SES). user_email_verification 테이블, 가입 후 코드 삭제
 - [x] (UMS) 로그인
-  - JWT(HMAC256) access token 발급. 동일 secret/issuer/audience를 api-v1·v2 공유
+  - JWT(HMAC256) access token 발급
 - [x] (UMS) access token 발급, 검증
   - access token은 stateless(서버 미저장). validate-token은 로그인 직후 replica lag 회피 위해 master DB 조회(api-v1)
   - [x] 프론트엔드 AuthGate가 앱 시작/마운트 시 저장 토큰 검증 후 렌더링
@@ -44,44 +44,44 @@
   - [x] 프론트: cursor 무한스크롤(useInfiniteQuery, nextCursor 기준)
   - 섹션 피드 offset 페이지네이션(count+동적조건)은 학습용으로 보존 — 코드만 두고 엔드포인트·테스트는 주석(cursor와 대비)
 - [x] (마이페이지) 내 글 목록
-  - [x] 백엔드: GET /pms/posts/me cursor 무한스크롤 (인증, section 선택, 작성자=본인). api-v1/v2
-  - [x] 프론트: /settings/my-posts 더미 제거 → 연동. 섹션 탭(전체/기술/투자/정치). web-v1/v2
-  - offset 방식(/pms/posts/me/offset, getMyPostsByOffset)은 학습용으로 보존(엔드포인트·테스트 주석). Python(api-v2)은 오버로딩 불가라 cursor/offset 메서드명 분리
+  - [x] 백엔드: GET /pms/posts/me cursor 무한스크롤 (인증, section 선택, 작성자=본인). api-v1
+  - [x] 프론트: /settings/my-posts 더미 제거 → 연동. 섹션 탭(전체/기술/투자/정치). web-v1
+  - offset 방식(/pms/posts/me/offset, getMyPostsByOffset)은 학습용으로 보존(엔드포인트·테스트 주석)
 - [x] (PMS) 게시글 수정 (본인 글)
-  - [x] api-v1/v2: PATCH /pms/{section}/posts/{id} (인증). 작성자 본인만(아니면 403 POST_FORBIDDEN), 없거나 다른 section이면 404, 카테고리 1~3 검증. 제목·내용 수정 + 카테고리 매핑 전체 교체
+  - [x] api-v1: PATCH /pms/{section}/posts/{id} (인증). 작성자 본인만(아니면 403 POST_FORBIDDEN), 없거나 다른 section이면 404, 카테고리 1~3 검증. 제목·내용 수정 + 카테고리 매핑 전체 교체
     - 카테고리 매핑 교체는 @Modifying 벌크 delete 후 재삽입(api-v1 JPA flush 순서 충돌 회피), 같은 트랜잭션이라 원자적. uk_post_category(post_id, category_id) unique
-  - [x] web-v1/v2: 상세 페이지에 본인 글일 때만 수정 버튼(author.uid === 로그인 uid) → /tech/community/{id}/edit. 작성 폼 재사용해 기존 값 prefill, 성공 시 상세/목록 invalidate 후 상세 이동
+  - [x] web-v1: 상세 페이지에 본인 글일 때만 수정 버튼(author.uid === 로그인 uid) → /tech/community/{id}/edit. 작성 폼 재사용해 기존 값 prefill, 성공 시 상세/목록 invalidate 후 상세 이동
 - [x] (PMS) 게시글 삭제 (본인 글)
-  - [x] api-v1/v2: DELETE /pms/{section}/posts/{id} (인증). 작성자 본인만(403 POST_FORBIDDEN), 없거나 다른 section이면 404. 카테고리 매핑 정리 후 게시글 삭제(같은 트랜잭션)
-  - [x] web-v1/v2: 상세·내 글 목록에서 본인 글일 때만 삭제 버튼(테마색 #08979c/#e7689a). 확인 모달 → DELETE → 목록/상세 invalidate. 상세에서 삭제 후 진입 출처로 복귀(navigate(-1)/router.back(), 뒤로가기와 동일). 삭제 실패 시 모달 닫고 에러 토스트(modal onOk reject 미사용 — unhandled rejection 방지)
+  - [x] api-v1: DELETE /pms/{section}/posts/{id} (인증). 작성자 본인만(403 POST_FORBIDDEN), 없거나 다른 section이면 404. 카테고리 매핑 정리 후 게시글 삭제(같은 트랜잭션)
+  - [x] web-v1: 상세·내 글 목록에서 본인 글일 때만 삭제 버튼(테마색 #08979c). 확인 모달 → DELETE → 목록/상세 invalidate. 상세에서 삭제 후 진입 출처로 복귀(navigate(-1), 뒤로가기와 동일). 삭제 실패 시 모달 닫고 에러 토스트(modal onOk reject 미사용 — unhandled rejection 방지)
 - [x] (web) 미구현 섹션 안내 + 데스크탑 레이아웃·톤 정리
   - [x] 투자/정치 섹션, 기술 채용 탭, 알림 페이지를 ComingSoon(준비 중) 화면으로 — 기존 라우트/페이지는 주석 보존, 구현 시 원복
   - [x] 설정의 알림 설정·다크 모드 항목 임시 숨김(주석)
   - [x] 글 작성/상세 데스크탑 760px 중앙(몰입형 전체화면 유지), 화면 정중앙 정렬
   - [x] 전역 배경 #f7f8fa, 구분선 #dfe4ea 톤 통일
 - [x] (Comment) 댓글 작성 (본인 인증)
-  - [x] api-v1/v2: POST /comments/posts/{postId} (인증). 별도 comment 도메인(post_comment 테이블, post_id·user_id FK 없이 컬럼 — pms와 동일 경계). 대상 글 존재 검증(PmsApiClient, 없으면 404 POST_NOT_FOUND), content 필수·최대 1000자(400). 조회/수정/삭제는 후속(하나씩 진행)
-  - [x] web-v1/v2: 상세 하단 입력창 → 작성 API 연동, 성공 시 입력창 초기화 + 토스트. 조회 API 미구현이라 목록 갱신 없음(더미 목록 유지), 미인증 시 비활성/안내
+  - [x] api-v1: POST /comments/posts/{postId} (인증). 별도 comment 도메인(post_comment 테이블, post_id·user_id FK 없이 컬럼 — pms와 동일 경계). 대상 글 존재 검증(PmsApiClient, 없으면 404 POST_NOT_FOUND), content 필수·최대 1000자(400). 조회/수정/삭제는 후속(하나씩 진행)
+  - [x] web-v1: 상세 하단 입력창 → 작성 API 연동, 성공 시 입력창 초기화 + 토스트. 조회 API 미구현이라 목록 갱신 없음(더미 목록 유지), 미인증 시 비활성/안내
   - commentCount(게시글 댓글 수) 동기화는 별도 Count 도메인 작업으로 분리 — 현재 작성해도 카운트 미증가
 - [x] (Comment) 댓글 조회 (cursor 실사용 + offset 학습용)
-  - [x] api-v1/v2: GET /comments/posts/{postId} (공개) — sort=latest|oldest 양방향 keyset 커서(최신순 id desc·id<cursor / 오래된순 id asc·id>cursor). 작성자 nickname은 UmsApiClient 배치(N+1 회피). 없는 postId면 빈 목록, 잘못된 커서 400
-  - [x] web-v1/v2: 상세 페이지 더미 댓글 제거 → 실제 조회 연동. useInfiniteQuery 20개/페이지 커서 무한스크롤(IntersectionObserver), 최신/오래된순 정렬 토글, 작성 성공 시 ['comments', postId] invalidate로 갱신. 더미 atom(stores/community) 제거
-  - offset 페이지네이션(getCommentsByOffset + countByPost)은 학습용으로 코드 보존 — 엔드포인트·서비스 테스트는 주석(cursor/offset 대비). cursor는 getCommentsByCursor로 대칭 명명. api-v2는 Python 오버로딩 불가라 find_by_post_cursor/_offset 메서드명 분리
+  - [x] api-v1: GET /comments/posts/{postId} (공개) — sort=latest|oldest 양방향 keyset 커서(최신순 id desc·id<cursor / 오래된순 id asc·id>cursor). 작성자 nickname은 UmsApiClient 배치(N+1 회피). 없는 postId면 빈 목록, 잘못된 커서 400
+  - [x] web-v1: 상세 페이지 더미 댓글 제거 → 실제 조회 연동. useInfiniteQuery 20개/페이지 커서 무한스크롤(IntersectionObserver), 최신/오래된순 정렬 토글, 작성 성공 시 ['comments', postId] invalidate로 갱신. 더미 atom(stores/community) 제거
+  - offset 페이지네이션(getCommentsByOffset + countByPost)은 학습용으로 코드 보존 — 엔드포인트·서비스 테스트는 주석(cursor/offset 대비). cursor는 getCommentsByCursor로 대칭 명명
   - Kotlin 오버로드(findByPost의 cursorId: Long? vs offset: Long) 함정은 pms와 동일(api-v1) — 커서 호출 시 cursorId를 Long?로 명시해 offset 오버로드 오선택 회피
 - [x] (Comment) 댓글 수정 (본인 댓글)
-  - [x] api-v1/v2: PATCH /comments/{commentId} (인증). 작성자 본인만(403 COMMENT_FORBIDDEN), 없으면 404 COMMENT_NOT_FOUND, content 필수·최대 1000자(400). 내용만 갱신(더티체킹)
-  - [x] web-v1/v2: 각 댓글에 본인일 때만 수정 버튼(author.uid === 로그인 uid). 인라인 편집(기존 content textarea → 저장/취소) → 저장 시 PATCH → ['comments', postId] invalidate로 목록 재조회. 실패 시 토스트만(reject 미사용). 수정 버튼 aria-label은 게시글 수정과 분리("댓글 수정")
+  - [x] api-v1: PATCH /comments/{commentId} (인증). 작성자 본인만(403 COMMENT_FORBIDDEN), 없으면 404 COMMENT_NOT_FOUND, content 필수·최대 1000자(400). 내용만 갱신(더티체킹)
+  - [x] web-v1: 각 댓글에 본인일 때만 수정 버튼(author.uid === 로그인 uid). 인라인 편집(기존 content textarea → 저장/취소) → 저장 시 PATCH → ['comments', postId] invalidate로 목록 재조회. 실패 시 토스트만(reject 미사용). 수정 버튼 aria-label은 게시글 수정과 분리("댓글 수정")
 - [x] (Comment) 댓글 삭제 (본인 댓글)
-  - [x] api-v1/v2: DELETE /comments/{commentId} (인증). 작성자 본인만(403 COMMENT_FORBIDDEN), 없으면 404 COMMENT_NOT_FOUND. 댓글 단건 삭제(게시글 삭제 시 연관 댓글 정리는 후속)
-  - [x] web-v1/v2: 각 댓글에 본인일 때만 삭제 버튼(수정 버튼 옆, 편집 중엔 숨김). 확인 모달 → DELETE → ['comments', postId] invalidate로 목록 갱신. modal onOk는 성공/실패 모두 resolve(unhandled rejection 방지). 삭제 버튼 aria-label "댓글 삭제"
+  - [x] api-v1: DELETE /comments/{commentId} (인증). 작성자 본인만(403 COMMENT_FORBIDDEN), 없으면 404 COMMENT_NOT_FOUND. 댓글 단건 삭제(게시글 삭제 시 연관 댓글 정리는 후속)
+  - [x] web-v1: 각 댓글에 본인일 때만 삭제 버튼(수정 버튼 옆, 편집 중엔 숨김). 확인 모달 → DELETE → ['comments', postId] invalidate로 목록 갱신. modal onOk는 성공/실패 모두 resolve(unhandled rejection 방지). 삭제 버튼 aria-label "댓글 삭제"
 - [x] (Comment) 게시글 삭제 시 연관 댓글 정리 (고아 댓글 방지)
-  - [x] api-v1/v2: pms delete에서 카테고리 매핑 → 댓글(벌크 delete_by_post_id) → 글 순으로 정리, 같은 트랜잭션(원자적 — 중간 실패 시 전부 롤백). pms → comment 경계는 CommentApiClient(api-v1 인터페이스+Local / api-v2 Protocol+Local)로 추상화 — MSA·비동기 이관 시 이벤트 발행 구현으로 교체 지점
-  - [x] web-v1/v2: 게시글 삭제 성공 시 그 글의 댓글 캐시 removeQueries(['comments', postId])
+  - [x] api-v1: pms delete에서 카테고리 매핑 → 댓글(벌크 delete_by_post_id) → 글 순으로 정리, 같은 트랜잭션(원자적 — 중간 실패 시 전부 롤백). pms → comment 경계는 CommentApiClient(인터페이스+Local)로 추상화 — MSA·비동기 이관 시 이벤트 발행 구현으로 교체 지점
+  - [x] web-v1: 게시글 삭제 성공 시 그 글의 댓글 캐시 removeQueries(['comments', postId])
   - 댓글이 극단적으로 많은 경우의 비동기(SQS 워커) 이관·soft delete 전환은 todos 참조
 - [x] (Admin) yologram-admin-web 프로젝트 부트스트랩 + 인프라 + CI
   - [x] 프로젝트 스캐폴드: web-v1 미러(React 19 + Vite + antd 6 + react-query/jotai/axios + react-router 7, Yarn Berry non-zero-install, Node 24). 로컬 포트 3003, API 대상은 api-v1(VITE_APP_API_URL — dev localhost:5001 / prod api.yologram.link)
-  - 테마 컬러는 서비스별 구분: admin-web 파란 계열(#1677ff, hover #4096ff, active #0958d9) — web-v1 초록(#08979c), web-v2 핑크(#e7689a)
-  - [x] AdminLayout — 처음엔 데스크탑 전용으로 갔다가 반응형으로 전환(useIsMobile 768px 분기, web-v1 동일 훅): 데스크탑 antd Layout+Sider 고정 사이드바 / 모바일 상단 헤더(햄버거 버튼) + antd Drawer 토글 사이드바. 어드민은 web-v1/v2와 달리 하단 탭바 대신 Drawer 채택(관리 메뉴는 상시 노출 불필요·메뉴 라벨이 길어 탭바 부적합). 메뉴 정의는 menu.tsx 공용 상수(사이드바·Drawer 공유). 메뉴 5개(대시보드/회원/카테고리/게시글/RSS 피드) 전부 ComingSoon 라우트 매핑(web-v1 미구현 섹션 패턴), 기능 구현 시 페이지 컴포넌트로 교체. / 및 미매칭 경로는 /dashboard 리다이렉트
+  - 테마 컬러는 서비스별 구분: admin-web 파란 계열(#1677ff, hover #4096ff, active #0958d9) — web-v1 초록(#08979c)
+  - [x] AdminLayout — 처음엔 데스크탑 전용으로 갔다가 반응형으로 전환(useIsMobile 768px 분기, web-v1 동일 훅): 데스크탑 antd Layout+Sider 고정 사이드바 / 모바일 상단 헤더(햄버거 버튼) + antd Drawer 토글 사이드바. 어드민은 web-v1과 달리 하단 탭바 대신 Drawer 채택(관리 메뉴는 상시 노출 불필요·메뉴 라벨이 길어 탭바 부적합). 메뉴 정의는 menu.tsx 공용 상수(사이드바·Drawer 공유). 메뉴 5개(대시보드/회원/카테고리/게시글/RSS 피드) 전부 ComingSoon 라우트 매핑(web-v1 미구현 섹션 패턴), 기능 구현 시 페이지 컴포넌트로 교체. / 및 미매칭 경로는 /dashboard 리다이렉트
   - [x] 테스트 셋업(vitest + jsdom + RTL + msw, web-v1 동일) + 라우팅/레이아웃(데스크탑·모바일 Drawer)/useIsMobile/ComingSoon 테스트 25개
   - [x] 인프라: S3(yologram-admin-web) + CloudFront(OAC, SPA fallback 403/404→index.html) + ACM(us-east-1) + Route53 admin.yologram.link — yologram-infra/aws/services/yologram-admin-web, web-v1 tf 미러
   - [x] CI: yologram-admin-web.yaml (경로 트리거, test → build:prod → S3 sync, index.html no-cache, Discord 알림) — web-v1 워크플로 미러
@@ -103,30 +103,29 @@
   - 설계 근거: tech_news FK 제거 — 같은 도메인이라 FK 허용했다가 TRUNCATE 불가 등 운영 불편으로 제거, 전 테이블 무FK로 일관(참조 정합성은 앱 레벨)
   - 인프라: worker_prod SSM 17종(OTLP 6 + DB writer/reader 6 + LLM 키 2 + Discord 웹훅 3채널), DB는 api-v1 미러 master/slave 라우팅(CoreDatabaseConfig)
   - n8n 완전 대체 — 소스 승계 + 요약 embed 알림까지 동일. n8n 정리는 todos의 (Infra) 항목
-- [x] (PMS) 게시판 도메인 tech 섹션 분리 — post → tech_post (api-v1/v2)
+- [x] (PMS) 게시판 도메인 tech 섹션 분리 — post → tech_post (api-v1)
   - [x] 테이블 분리: tech_post / tech_post_category / tech_post_category_mapping / tech_post_comment. section 컬럼·Section enum 소멸(테이블명이 섹션 담당), 전 테이블 무FK, id 보존 마이그레이션(INSERT IGNORE — 재실행 멱등, 전후 건수 검증). 구 테이블은 배포·검증 후 *_legacy rename → DROP 예정 (todos)
   - [x] api-v1: domain/pms·comment·cms(56파일) → domain/tech/{post(22)·category(5)·comment(19)} 완전 분리 — 섹션별 독립 코드(공통 베이스 없음, invest/politics는 세트 복제로 추가). 경계 클라이언트 tech 세트로 이동. QueryDSL Q클래스 재생성. 테스트 231개(tech 신규 113)
-  - [x] api-v2: 동일 구조 미러(app/domain/tech/{post,category,comment}, Protocol 클라이언트). ApiEnvelopCursorPage에 null 커서 생략 직렬화 추가(v1 @JsonInclude NON_NULL 정합). 테스트 212개
   - [x] API 계약: 게시글(/pms/tech/posts)·카테고리(/cms/tech/categories)·내글(/pms/posts/me) URL 불변 — {section} 경로변수가 tech 고정 매핑으로. 댓글은 신규 /comments/tech/... + 구경로 deprecated 위임(web 전환 후 제거). 응답 JSON(section "TECH" 고정 직렬화)·에러코드 전부 불변 → web 게시글·카테고리 무영향
   - 행동 변화 2건(의도됨): 비-tech 섹션 경로 400→404(라우트 소멸), /pms/posts/me의 section 파라미터는 tech만 허용
   - 설계 근거: 섹션 = 도메인 경계 = 미래 MSA 경계 (워커 domain/{섹션}/{기능}과 정합). 완전 복제를 택한 이유는 섹션별 독립 진화 허용 — 단 게시판 CRUD 로직이 동일한 동안은 수정 시 섹션 간 동기화 필요(트레이드오프 인지하고 선택)
-  - 설계 근거: 참조 테이블(댓글·카테고리)까지 함께 분리 — post만 쪼개면 섹션별 독립 AUTO_INCREMENT 때문에 post_id 참조가 모호해짐. 검증: 조회 전수 + 쓰기 전 사이클(작성→댓글 신규·구경로→수정→삭제→정리) curl 확인, v1/v2 응답 동일성 diff 확인
-- [x] (PMS/News) web-v1/v2 — 댓글 API 섹션 경로 전환 + 뉴스 표기·라우트 정리
+  - 설계 근거: 참조 테이블(댓글·카테고리)까지 함께 분리 — post만 쪼개면 섹션별 독립 AUTO_INCREMENT 때문에 post_id 참조가 모호해짐. 검증: 조회 전수 + 쓰기 전 사이클(작성→댓글 신규·구경로→수정→삭제→정리) curl 확인
+- [x] (PMS/News) web-v1 — 댓글 API 섹션 경로 전환 + 뉴스 표기·라우트 정리
   - [x] 댓글 API 4함수(create/get/update/delete)에 section 인자 추가 → 정식 경로 /comments/{section}/posts/{postId}·/comments/{section}/{commentId} 사용 (게시글 API의 section 변수 패턴과 통일, deprecated 구경로 탈피)
   - [x] react-query 키 ['comments', section, postId, sort]로 통일 — 게시글 키(['posts', section, ...])와 일관, 무효화·게시글 삭제 시 캐시 제거 지점 전부 갱신
-  - [x] 표기·라우트 rename: 페이지 6개(각 웹)·컴포넌트명·라우트(/tech/news, /tech/favorite-news — web-v2는 디렉토리 rename)·메뉴 라벨('뉴스'/'관심 뉴스')·redirect. 잔존 표기 grep 0건 (당시 News→Article로 갔다가 2026-07-26 News로 재회귀 — 아래 명명 회귀 항목)
-  - 검증: web-v1 테스트 143·web-v2 138 통과 + 양쪽 프로덕션 빌드, dev 서버 실동작(댓글 CRUD·라우팅) 확인
-  - 남은 것: web prod 배포 확인 후 api-v1 LegacyCommentResource·api-v2 legacy 라우터 제거 (todos). 배포 순서는 api 먼저 → web
+  - [x] 표기·라우트 rename: 페이지 6개·컴포넌트명·라우트(/tech/news, /tech/favorite-news)·메뉴 라벨('뉴스'/'관심 뉴스')·redirect. 잔존 표기 grep 0건 (당시 News→Article로 갔다가 2026-07-26 News로 재회귀 — 아래 명명 회귀 항목)
+  - 검증: web-v1 테스트 143 통과 + 프로덕션 빌드, dev 서버 실동작(댓글 CRUD·라우팅) 확인
+  - 남은 것: web prod 배포 확인 후 api-v1 LegacyCommentResource 제거 (todos). 배포 순서는 api 먼저 → web
 - [x] (News/CMS) 카테고리 마스터 통합 — tech_category (게시판·뉴스 공용)
   - [x] 테이블: tech_post_category → tech_category rename(호환 뷰로 무중단 전환 후 제거), tech_news_category_mapping은 라벨 문자열 → category_id 참조로 마이그레이션 (라벨 JOIN UPDATE, 전건 매칭 검증)
   - [x] worker: TechNewsCategory enum 삭제 → 요약 배치마다 tech_category(활성)를 로드해 LLM 프롬프트 어휘·파싱 매칭으로 사용. 어드민 카테고리 변경이 분류에 자동 반영, 매핑은 categoryId 저장
-  - [x] api-v1/v2: TechPostCategory→TechCategory rename(경로 /cms/tech/categories·응답 불변), 뉴스 필터 ?category=(라벨) → ?categoryId=(id), 응답 categories는 마스터 조인 라벨(삭제된 카테고리 매핑은 표시 제외)
-  - [x] web-v1/v2: 뉴스 칩을 고정 7개 상수 → 카테고리 API 로드('전체'+id 기반, 커뮤니티와 동일 패턴), 쿼리키 [news, tech, categoryId]
+  - [x] api-v1: TechPostCategory→TechCategory rename(경로 /cms/tech/categories·응답 불변), 뉴스 필터 ?category=(라벨) → ?categoryId=(id), 응답 categories는 마스터 조인 라벨(삭제된 카테고리 매핑은 표시 제외)
+  - [x] web-v1: 뉴스 칩을 고정 7개 상수 → 카테고리 API 로드('전체'+id 기반, 커뮤니티와 동일 패턴), 쿼리키 [news, tech, categoryId]
   - 설계 근거: 단일 마스터로 게시판·뉴스·LLM 어휘·칩이 한 소스 — id 참조라 카테고리 rename에 안전(문자열 방식은 rename 시 기존 매핑 전부 어긋남), 어드민 카테고리 관리(예정)가 두 도메인을 한 번에 커버
   - 카테고리 삭제 정책(어드민 구현 시): 기본은 is_active=false 비활성(칩·작성·LLM 어휘에서 제외, 기존 표시 유지). hard delete는 같은 트랜잭션에서 post/news 매핑 벌크 정리 동반(무FK — 앱 책임). 삭제된 카테고리의 잔여 매핑은 라벨 해석에서 자동 제외
 - [x] (News) 테크 뉴스 공개 조회 + web 연동 — TECH > 뉴스 실화면
-  - [x] api-v1/v2: GET /news/{section=tech} — SUMMARIZED만, 발행순(published_at desc, id desc), (publishedAt|id) 복합 keyset 커서(v1·v2 바이트 호환 — Java ISO 초 생략 형식 통일), categoryId 필터(EXISTS), categories 라벨 배치 조인, size 1~50, 400 INVALID_CURSOR
-  - [x] web-v1/v2: /tech/news 더미 → 실연동. 카테고리 칩(API 로드) + 무한스크롤(useInfiniteQuery+IntersectionObserver) + 카드(소스명·상대시각·카테고리 태그·제목=원문 새 탭·summary 마크다운 렌더 — react-markdown 추가)
+  - [x] api-v1: GET /news/{section=tech} — SUMMARIZED만, 발행순(published_at desc, id desc), (publishedAt|id) 복합 keyset 커서, categoryId 필터(EXISTS), categories 라벨 배치 조인, size 1~50, 400 INVALID_CURSOR
+  - [x] web-v1: /tech/news 더미 → 실연동. 카테고리 칩(API 로드) + 무한스크롤(useInfiniteQuery+IntersectionObserver) + 카드(소스명·상대시각·카테고리 태그·제목=원문 새 탭·summary 마크다운 렌더 — react-markdown 추가)
   - [x] worker LLM 분류: 요약 프롬프트에 카테고리 섹션(어휘 1~3개), TechNewsCategoryParser로 summary와 분리(파싱 실패 시 '기타' 폴백 — 요약 저장을 막지 않음), 저장+매핑 교체는 TransactionTemplate 단일 트랜잭션(@Modifying delete 트랜잭션 누락 버그 수정 — @Transactional 없는 통합 테스트로 재발 방지)
   - 기존 요약분은 status 리셋 백필로 재요약+분류 (prod 워커로 진행, Discord는 새 채널로 재발송)
 - [x] (Admin/UMS) 어드민 계정·인증 1단계 — 어드민 생성 + 로그인 (api-v1)
@@ -137,100 +136,92 @@
   - 첫 어드민은 DB 수동 seed(BCrypt 해시 직접 삽입) — 생성 API가 어드민 가드 뒤에 있어 부트스트랩은 seed로만
   - Parameter Store yologram.auth.admin-jwt.secret 추가 완료 — prod는 infra tf(PLACEHOLDER+ignore_changes, 기존 jwt.secret 패턴), local은 tf 관리 밖이라 수동 put-parameter. admin_user 테이블은 local 재기동(hbm2ddl update)으로 자동 생성, prod는 배포 전 수동 DDL 실행
   - prod hbm2ddl을 update → validate로 전환 — prod 스키마 변경은 수동 DDL 정책(자동 DDL의 의도치 않은 스키마 변형 방지, 정책·함정은 rules.md). local은 update 유지
-- [x] (Admin/UMS) 어드민 인증 2단계 — validate-token·logout(api-v1) + api-v2 전체 미러 + admin-web 로그인·가드
+- [x] (Admin/UMS) 어드민 인증 2단계 — validate-token·logout(api-v1) + admin-web 로그인·가드
   - [x] api-v1: POST /ums/admin/auth/validate-token(readOnly 트랜잭션, AdminValidateTokenResponse uid·email·name)·logout(204 no-op) — 유저 AuthService 패턴 미러
-  - [x] api-v2: app/domain/ums에 admin_* 파일 세트(schema/jwt_util/auth_dependency/service/router) — 생성·로그인·validate-token·logout 4개 엔드포인트(/api/v2/ums/admin), admin_user 기존 테이블 매핑만(DDL 생성 없음), 설정 admin_jwt_secret(ADMIN_JWT_SECRET env)·audience yologram.admin, 유저↔어드민 토큰 양방향 거부 테스트. run-prod.sh에 SSM 조회 추가
   - [x] admin-web: web-v1 미러로 lib/api(Bearer 인터셉터, 401 전역 처리에서 /ums/admin/auth/ 제외)·stores/auth(atomWithStorage)·apis/auth·AuthGate·RequireAuth·LoginPage(회원가입·비번찾기 링크 없음)·로그아웃(AdminLayout 사이드바 하단/Drawer footer, modal.confirm). 라우팅은 /login만 비보호, 전 메뉴 RequireAuth 보호
   - [x] admin-web 유저 메뉴 서브탭 골격: /ums → /ums/users 리다이렉트, [유저 관리|어드민 관리] 서브탭(pages/ums/UmsPage + SubTabLayout — web-v1 미러), 목록 화면은 placeholder(목록 API 후속). 서브탭 하위 경로에서 메뉴 선택 유지는 menu.tsx MENU_MATCH_PREFIXES
   - 어드민 계정 관리를 유저 메뉴의 서브탭으로 넣은 근거: 둘 다 UMS 계정 관리(API /ums/admin/users vs /ums/admin/admin-users, 웹 라우트 /ums/users·/ums/admin-users로 1:1 대응), 저빈도 화면이라 톱레벨 메뉴 승격은 과함, 추후 role 도입 시 어드민 관리 탭만 권한 가드 가능. UI 용어는 '회원' 대신 '유저'로 통일
-  - 어드민 JWT secret은 유저 JWT처럼 api-v1·v2 동일 값 공유(토큰 양쪽 통용). api-v2 prod는 task definition secrets(ADMIN_JWT_SECRET ← SSM valueFrom) 주입 — infra tf 반영 완료
-- [x] (구조) 경계 클라이언트 개편 — *QueryClient → {대상도메인}ApiClient + infra/client 이동 (api-v1·v2)
+- [x] (구조) 경계 클라이언트 개편 — *QueryClient → {대상도메인}ApiClient + infra/client 이동 (api-v1)
   - 명명: 대상 도메인 기준(UmsApiClient·CmsApiClient·PmsApiClient·CommentApiClient), 구현 Local 접두. 위치: infra/client/{대상도메인}/ — 번장 bun-order-api의 infra/{대상}/client 패턴 미러
   - pms·comment에 중복이던 ums 클라이언트 2쌍을 1쌍으로 통합(계약 합집합, 중복 테스트 4개 정리 — api-v1 414개) — 소비자 소유 포트에서 소비자 공용 어댑터로 전환한 근거: 두 소비자의 계약이 동일해 중복 비용만 있었고, 동명 클래스 빈 충돌(@Component 이름 명시)도 소멸
   - 효과: 타 도메인 리포지토리 import가 infra/client 한 층에 격리(grep 감사 용이), 도메인 패키지는 비즈니스 로직만. MSA 분리 시 같은 패키지에 Rest 구현+Config+dto 추가로 교체(번장 구성). UserNicknameCache 배선도 ums 클라이언트 한 곳으로 자연 통합
-  - 규칙 확정: 같은 도메인 DB=자기 repository 직접 / 다른 도메인 DB=infra/client의 ApiClient. 전수 감사로 위반 정리 — api-v1·v2의 news→cms TechCategoryRepository 직접 참조를 CmsApiClient.findCategoryNames 경유로 교체(유일 위반), worker도 infra/client/cms 신설(TechCategory 읽기 모델·리포지토리를 client 층으로 이동, 요약 서비스는 CmsApiClient 주입) — 3개 백엔드 감사 잔여 0
+  - 규칙 확정: 같은 도메인 DB=자기 repository 직접 / 다른 도메인 DB=infra/client의 ApiClient. 전수 감사로 위반 정리 — api-v1의 news→cms TechCategoryRepository 직접 참조를 CmsApiClient.findCategoryNames 경유로 교체(유일 위반), worker도 infra/client/cms 신설(TechCategory 읽기 모델·리포지토리를 client 층으로 이동, 요약 서비스는 CmsApiClient 주입) — 3개 백엔드 감사 잔여 0
 - [x] (Cache) 닉네임 캐시 — api-v1 cache-aside (레거시 스타일 이식)
   - 레거시(yologram-legacy) 방식 미러하되 설정은 프로젝트 패턴으로: cache.data.redis.* 커스텀 프로퍼티 + RedisConfig 수동 Lettuce 빈(reconnect fullJitter·소켓 keepAlive — 자동구성 exclude, DataSource와 동일 패턴). SSM은 prod·local 양 경로에 cache.data.redis.host(prod=엔드포인트, local=localhost) — application-local이 [prod, local] 순 import라 local 값 우선(나중 import가 우선). infra/cache의 Cache<V>(key·TypeReference·TTL) 팩토리·CacheService·RedisCacheService(StringRedisTemplate+Jackson, 전 연산 runCatching — 장애 시 DB 폴백)·LocalCacheService. 보완 1: getAllAsMap(키→값, 미스 제외 — 레거시 getAllOrNull은 미스 위치 불명이라 배치 부적합)
   - 캐시 대상: uid→닉네임 문자열만 (키 ums:users:v1:nickname:{uid}, TTL 1h — 무효화가 주 수단·TTL은 보험). 민감 정보·엔티티 전체 캐시 안 함
   - 적용: pms·comment의 UmsApiClient 구현에 UserNicknameCache(공용 컴포넌트, DB 조회는 loader 주입 — 도메인 경계 유지, 호출부 무변경). 배치 부분 히트 시 미스만 IN 조회 후 setAll
   - 무효화: 닉네임 변경(PATCH /ums/user/me)·회원탈퇴 시 DEL. 커밋-전-DEL 레이스는 TTL 보험으로 수렴(주석 기록)
   - 근거: 목록·댓글 렌더마다 user IN 조회 반복(실측) — 대규모 트래픽 가정에서 반복 읽기를 메모리로 흡수. 조인은 대안이 아님(무조인 경계 원칙 + 조인도 매 요청 DB 접근). auth 상태는 캐시 금지(INACTIVE 즉시 차단 유지)
-  - [x] api-v2 미러: app/infra/cache(Cache·CacheService·RedisCacheService·UserNicknameCache — redis-py, 명령 시점 1초 타임아웃+try/except 폴백으로 Lettuce 대응), 키 스킴·JSON(ensure_ascii=False) v1과 바이트 호환(테스트 검증) — 같은 Valkey를 v1·v2가 공유해도 캐시 상호 히트. 설정 CACHE_REDIS_HOST(pydantic env, SSM cache.data.redis.host — v2 경로 tf+task def env 반영). 테스트 24개(총 346)
-  - 테스트 v1 30개(Testcontainers valkey:8-alpine 통합 + 폴백·무효화 단위) — 총 422
+  - 테스트 30개(Testcontainers valkey:8-alpine 통합 + 폴백·무효화 단위) — 총 422
 - [x] (Cache) Valkey 인프라 — ElastiCache 가동 + 로컬 compose (캐시 구현은 후속)
-  - prod: aws/global/elasticache 기존 tf apply — valkey-prod(Valkey 8.0, cache.t4g.micro 단일 노드, VPC 내부 6379만 허용). 엔드포인트는 api-v1 prod SSM(spring.data.redis.host, tf PLACEHOLDER+수동 값 컨벤션)에 등록. api-v2·worker 배선은 캐시 구현 시(env 주입 — task def 변경 동반)
+  - prod: aws/global/elasticache 기존 tf apply — valkey-prod(Valkey 8.0, cache.t4g.micro 단일 노드, VPC 내부 6379만 허용). 엔드포인트는 api-v1 prod SSM(spring.data.redis.host, tf PLACEHOLDER+수동 값 컨벤션)에 등록. worker 배선은 캐시 구현 시(env 주입 — task def 변경 동반)
   - 노드 선정: 서울 리전 Valkey 최저가 조회 — 인스턴스형 최소는 t4g.micro(~$14/월 온디맨드), 서버리스는 ~$7.4/월(스토리지 최소 100MB)로 더 저렴했으나 t4g.micro 확정(사용자 결정)
   - 로컬: 레포 루트 compose.yaml(valkey:8, 6379) — DB는 공유 RDS지만 캐시는 로컬 분리(공유 불필요·prod 캐시 오염 방지). PONG 검증 완료. (후속 변경: 로컬 캐시는 brew redis 16379로 일원화 — 뉴스 첫 페이지 캐시 항목 참조)
-- [x] (Cache) 뉴스 첫 페이지 캐시 — api-v1·api-v2 조회 + worker 무효화 (Valkey)
+- [x] (Cache) 뉴스 첫 페이지 캐시 — api-v1 조회 + worker 무효화 (Valkey)
   - 대상: GET /news/tech 무커서(첫 페이지) 응답 통째(ApiEnvelopCursorPage — 뉴스 keyset+매핑+라벨 3쿼리 제거). 커서 요청은 키가 커서 값으로 분산돼 히트율이 없어 캐시 제외. 키 news:tech:v1:first-page:{categoryId|all}:{size}(size는 1~50 보정 후 키에 반영 — 키 폭증 방지), 조회는 페이지 키 GET 1회
-  - v1·v2 상호 호환: 저장 값은 camelCase envelope JSON(datetime ISO 초 단위, nextCursor null이면 필드 생략 — v1 @JsonInclude NON_NULL 정합). v2는 model_dump(by_alias)/model_validate, serialization_alias→alias 전환(복원에 입력 alias 필요, populate_by_name이라 동작 불변)
   - 무효화: worker 요약 배치에서 SUMMARIZED 전환 ≥1이면 배치당 1회(건별 아님·건별 트랜잭션 커밋 이후), (all+활성 카테고리)×size 1~50 키 전수 열거 UNLINK 1왕복. 수집(COLLECTED) 시점이 아닌 요약 완료 시점 — 목록 노출 조건이 SUMMARIZED라 목록이 실제로 바뀌는 순간. worker Redis 최초 연결(api-v1 RedisConfig 미러 — lazy·1s 타임아웃·REJECT_COMMANDS, Redis 없어도 기동·배치 정상)
   - 설계 변천(왕복 비용 논의): 버전 키(generational, worker INCR·API가 ver 읽어 키 구성)로 먼저 구현 → 요청당 Redis GET 2회(ver+페이지)가 걸려 DEL 방식으로 회귀 확정 — GET 1회 우선. 버전 키의 장점(레이스 자가 치유·O(1) 무효화)은 포기하고 단순성·왕복 절감을 택함
   - SCAN 미사용: SCAN은 prefix 인덱스가 아니라 전체 keyspace 순회(MATCH는 후필터) — 닉네임 키가 늘수록 비용 동반 상승. UNLINK는 없는 키를 O(1) 무시하므로 열거 가능한 키 공간(스코프×size)은 전수 열거가 정확·저렴 (UNLINK=DEL의 비동기판, 메인 스레드 비블로킹)
   - TTL 3분 = 보험·낡음 상한: 삭제 실패(Redis 순단·worker 다운)와 레이스(API가 커밋 전 옛 목록을 읽고 worker 삭제 직후 SET — 좀비 부활, 창 수십 ms) 수용 근거. 뉴스 생성 주기(수집 10분·요약 5분) ≥ TTL이라 체감 무해. 무효화 직후 미스 동시 유입(stampede)은 현 규모 무해 — 대규모 시 singleflight(SETNX 뮤텍스)·stale-while-revalidate 카드
-  - 인프라·로컬: worker_prod SSM cache.data.redis.host tf apply+값 등록(worker는 spring.config.import 프리픽스 로드라 task def 무변경, Valkey SG는 VPC CIDR 허용이라 SG 변경 불필요). 로컬 Redis는 brew redis 16379로 일원화(v1·worker application-local.yaml, v2 .env CACHE_REDIS_HOST/PORT — compose valkey 6379는 미사용 전환)
-  - 테스트: api-v1 캐시 5·서비스 3(전체 통과) / api-v2 캐시 7·서비스 3(총 356) / worker Invalidator 4·배치 연동 6(전체 통과). 키 스킴·TTL을 테스트로 계약 고정
-- [x] (Count/Comment) 게시글 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api-v1·v2 + web 무효화)
+  - 인프라·로컬: worker_prod SSM cache.data.redis.host tf apply+값 등록(worker는 spring.config.import 프리픽스 로드라 task def 무변경, Valkey SG는 VPC CIDR 허용이라 SG 변경 불필요). 로컬 Redis는 brew redis 16379로 일원화(api-v1·worker application-local.yaml — compose valkey 6379는 미사용 전환)
+  - 테스트: api-v1 캐시 5·서비스 3(전체 통과) / worker Invalidator 4·배치 연동 6(전체 통과). 키 스킴·TTL을 테스트로 계약 고정
+- [x] (Count/Comment) 게시글 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api-v1 + web 무효화)
   - 구조: 레거시(board_comment_count) 미러 — 1:1 카운트 테이블(post_id PK·comment_count, 무FK·audit 없음), pms 소유(게시글의 비정규화 속성). 번장은 본체 컬럼(product.metrics) 방식이나 QueryDSL 조인 전시·쓰기 락 격리·카운트류 일관 패턴을 위해 별도 테이블 채택 (트래픽 증가 시 본체 컬럼 비정규화로 조인 제거가 발전 방향)
   - 갱신(레거시 개선): 원자 upsert INSERT...ON DUPLICATE KEY UPDATE +1 / 가드 UPDATE(comment_count>0) -1 — 레거시 "엔티티 읽고 ++ save"의 lost update 레이스 제거, 음수 방어, count 0 row 유지(delete churn 제거). 댓글 작성/삭제와 같은 트랜잭션(로컬 검증에서 락 대기 롤백 시 댓글·카운트 동시 원복 실증)
   - 경계: 댓글 도메인이 직접 갱신하지 않고 PmsApiClient.increase/decreasePostCommentCount 경유 (infra/client 규칙 — 게시글 소유 카운트의 갱신 창구)
-  - 조회: TechPostRepositoryImpl 목록 4종+상세(신규 QueryDSL 단건)에 leftJoin+ON 명시(무FK)+Projections.constructor+coalesce(0) — 레거시 BoardCustomRepository 패턴 재현. 1:1이라 커서·row 수 불변. api-v2는 outerjoin+coalesce 프로젝션 미러(dialect insert.on_duplicate_key_update). tech_post의 기존 comment_count 컬럼은 매핑만 유지·미참조(사장 — drop은 후속 DDL)
-  - web-v1/v2: 표시 UI는 기존(목록 카드·상세 "댓글 N") — 댓글 작성/삭제 onSuccess에 ['post','tech',id] 무효화 2줄만 추가(카운트 즉시 갱신)
+  - 조회: TechPostRepositoryImpl 목록 4종+상세(신규 QueryDSL 단건)에 leftJoin+ON 명시(무FK)+Projections.constructor+coalesce(0) — 레거시 BoardCustomRepository 패턴 재현. 1:1이라 커서·row 수 불변. tech_post의 기존 comment_count 컬럼은 매핑만 유지·미참조(사장 — drop은 후속 DDL)
+  - web-v1: 표시 UI는 기존(목록 카드·상세 "댓글 N") — 댓글 작성/삭제 onSuccess에 ['post','tech',id] 무효화 2줄만 추가(카운트 즉시 갱신)
   - prod DDL: 테이블 생성+backfill 실행 완료(사용자). 배포 후 차분 보정 1회 실행 완료(INSERT...SELECT COUNT ON DUPLICATE KEY UPDATE — 배포 전 댓글 0건이라 0행, count=actual 정합·prod API commentCount 서빙 확인). 로컬 E2E: 작성→1→삭제→0 curl 검증 완료
-  - 테스트: api-v1 신규(카운트 upsert/음수 방어 Testcontainers·서비스 호출·조인 coalesce) 총 451 / api-v2 369(신규 통합 12) / web-v1 176·web-v2 175
-- [x] (Count/Like) 게시글 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 계약 전환 (api-v1·v2 + web-v1·v2)
+  - 테스트: api-v1 신규(카운트 upsert/음수 방어 Testcontainers·서비스 호출·조인 coalesce) 총 451 / web-v1 176
+- [x] (Count/Like) 게시글 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 계약 전환 (api-v1 + web-v1)
   - 구조: 이력(tech_post_like — post_id·uid·created_at, UNIQUE(post_id,uid))이 진실, 1:1 카운트(tech_post_like_count)는 표시용 비정규화(불일치 시 이력 COUNT 재계산 복구). 댓글 수와 같은 카운트 패턴이되 "누가"가 필요해 이력 추가 — 레거시 BoardLike 미러
-  - 갱신(레거시 개선 3): ①원자 쿼리만(INSERT IGNORE 이력 + upsert/가드 UPDATE 카운트 — 엔티티 ±1 save 금지) ②멱등(중복 좋아요 POST·미좋아요 DELETE는 no-op 200, 동시 uk 충돌도 0행 수렴 — 더블클릭·재시도 안전, 레거시는 409) ③count 0 row 유지. INSERT IGNORE 채택 근거: save+flush 후 uk 예외 catch는 Hibernate 세션 오염(예외 후 사용 불가)으로 같은 트랜잭션의 카운트 갱신이 깨짐 — 삽입 행수(1/0) 반환으로 "실제 삽입 시만 +1" 분기까지 한 문장. v2는 mysql insert().prefix_with("IGNORE") 미러
+  - 갱신(레거시 개선 3): ①원자 쿼리만(INSERT IGNORE 이력 + upsert/가드 UPDATE 카운트 — 엔티티 ±1 save 금지) ②멱등(중복 좋아요 POST·미좋아요 DELETE는 no-op 200, 동시 uk 충돌도 0행 수렴 — 더블클릭·재시도 안전, 레거시는 409) ③count 0 row 유지. INSERT IGNORE 채택 근거: save+flush 후 uk 예외 catch는 Hibernate 세션 오염(예외 후 사용 불가)으로 같은 트랜잭션의 카운트 갱신이 깨짐 — 삽입 행수(1/0) 반환으로 "실제 삽입 시만 +1" 분기까지 한 문장
   - API: POST/DELETE /pms/tech/posts/{id}/like (인증 필수, 성공 항상 200). 없는 글 404(고아 방지, 취소도 대칭 404)
   - metrics 전환(브레이킹, 사용자 확정): 목록·상세 응답의 평면 likeCount/commentCount 제거 → metrics: {commentCount, likeCount, likedByMe} 중첩(레거시 product.metrics 미러). likedByMe도 metrics 안. api+web 한 트랙 배포, 배포 창 순단 수용(비공개 서비스). viewCount는 조회수 도입 시 필드 추가(무브레이킹)
-  - likedByMe·선택 인증: 공개 GET(목록·상세)에 v1 @OptionalAuthenticatedUser 리졸버 / v2 get_optional_authenticated_user 신설 — 헤더 없으면 null(비로그인 false), 헤더가 있으면 필수 인증과 동일 검증(무효 토큰 401 — 만료 토큰 방치 버그를 숨기지 않음). 상세는 이력 exists 단건, 목록은 이력 IN 배치(N+1 회피). 프로젝션(TechPostWithCounts — 댓글·좋아요 coalesce(0) 이중 leftJoin)에 넣지 않고 service에서 조회(개인화 값 분리)
+  - likedByMe·선택 인증: 공개 GET(목록·상세)에 @OptionalAuthenticatedUser 리졸버 신설 — 헤더 없으면 null(비로그인 false), 헤더가 있으면 필수 인증과 동일 검증(무효 토큰 401 — 만료 토큰 방치 버그를 숨기지 않음). 상세는 이력 exists 단건, 목록은 이력 IN 배치(N+1 회피). 프로젝션(TechPostWithCounts — 댓글·좋아요 coalesce(0) 이중 leftJoin)에 넣지 않고 service에서 조회(개인화 값 분리)
   - 사장 컬럼: tech_post.like_count·comment_count 엔티티/모델 매핑 제거(prod 컬럼 DEFAULT 0 확인 — INSERT 안전). drop DDL은 매핑 제거 버전 배포 후 (todos 잔여)
-  - web-v1/v2: 하트 토글 실연동 — 공용 뮤테이션 훅(v1 useTogglePostLikeMutation / v2 useToggleLikeMutation)의 onMutate에서 상세·피드(카테고리 변형 포함)·내 글 캐시 옵티미스틱 갱신(likedByMe 토글+likeCount ±1, 0 미만 방어) + 스냅샷, onError 원복+토스트. 멱등 API라 성공 후 invalidate 생략. 미인증은 하트 disabled로 통일(사용자 확정 — 추후 returnTo 로그인 유도 트랙에서 개선). 토큰은 기존 axios 인터셉터 전역 첨부라 likedByMe 자동 수신
-  - 로컬 검증: api-v1 curl 사이클(좋아요→중복 no-op→비로그인 false→취소→미좋아요 no-op→404) + 원복 확인. api-v2 curl은 서버 hang(Mac 슬립 half-open — 별도 todos)으로 중단, 재기동 후 잔여
-  - 테스트: api-v1 481(신규 30 — 카운트 upsert/가드·서비스 통합 멱등·리소스·조인·선택 인증) / api-v2 403(신규 34) / web-v1 190(신규 13) / web-v2 190 전부 통과 + 양쪽 프로덕션 빌드
-- [x] (Infra/DB) DB 커넥션 타임아웃 방어 — api-v1·api-v2·worker (half-open 커넥션 무한 대기 제거)
-  - 사고 분석: Mac 슬립으로 풀 안의 RDS 커넥션이 half-open → api-v2 pool_pre_ping의 SELECT 1이 PyMySQL 기본 read_timeout(무한)에서 영원히 블로킹 → DB 쓰는 요청 전면 hang·비DB 경로만 정상·RDS엔 실행 쿼리 없음 (2026-08-12 로컬 재현). 신규 코드(insert_ignore·optional auth)는 무혐의 — 엔진 설정 부재가 근본 원인
-  - api-v2: create_engine에 connect_args(connect 5s·read/write 10s) + pool_recycle 900 — 상수(CONNECT_ARGS·POOL_RECYCLE_SECONDS)로 노출해 설정 계약 테스트 3개 (전체 406 통과)
-  - api-v1·worker: JDBC URL에 connectTimeout=5000&socketTimeout=10000 — 코드 무변경(SSM url 파라미터 4개 수정, 재기동부터 적용). Hikari는 기본 방어(체크아웃 시 isValid 검증 5s·connectionTimeout 30s)가 있어 v2보다 덜 취약했으나 실행 중 쿼리의 죽은 소켓 대기 구멍을 socketTimeout으로 봉인. max-lifetime 900000(15분) 추가
+  - web-v1: 하트 토글 실연동 — 공용 뮤테이션 훅(useTogglePostLikeMutation)의 onMutate에서 상세·피드(카테고리 변형 포함)·내 글 캐시 옵티미스틱 갱신(likedByMe 토글+likeCount ±1, 0 미만 방어) + 스냅샷, onError 원복+토스트. 멱등 API라 성공 후 invalidate 생략. 미인증은 하트 disabled로 통일(사용자 확정 — 추후 returnTo 로그인 유도 트랙에서 개선). 토큰은 기존 axios 인터셉터 전역 첨부라 likedByMe 자동 수신
+  - 로컬 검증: api-v1 curl 사이클(좋아요→중복 no-op→비로그인 false→취소→미좋아요 no-op→404) + 원복 확인
+  - 테스트: api-v1 481(신규 30 — 카운트 upsert/가드·서비스 통합 멱등·리소스·조인·선택 인증) / web-v1 190(신규 13) 전부 통과 + 프로덕션 빌드
+- [x] (Infra/DB) DB 커넥션 타임아웃 방어 — api-v1·worker (half-open 커넥션 무한 대기 제거)
+  - api-v1·worker: JDBC URL에 connectTimeout=5000&socketTimeout=10000 — 코드 무변경(SSM url 파라미터 4개 수정, 재기동부터 적용). Hikari는 기본 방어(체크아웃 시 isValid 검증 5s·connectionTimeout 30s)가 있으나 실행 중 쿼리의 죽은 소켓 대기 구멍을 socketTimeout으로 봉인. max-lifetime 900000(15분) 추가
   - 번장 레퍼런스: bun-ums-api는 AWS Advanced JDBC Wrapper(wrapperPlugins: efm2·failover2·auroraConnectionTracker) + max-lifetime 15분으로 해결 — EFM이 죽은 커넥션을 능동 감지·차단. 우리는 단일 RDS(Aurora 아님)라 타임아웃 파라미터가 저비용 등가 — Aurora 전환 시 aws-wrapper+EFM 도입이 발전 방향
   - 값 근거: 현재 쿼리 전부 ms 단위라 read 10s는 충분한 여유, 무거운 작업(DDL)은 앱 커넥션 미사용 방침이라 충돌 없음
-- [x] (web) 커뮤니티 UI 개선 4종 — 로그인 유도 전환 + 댓글 메타·버튼 정리 (web-v1·web-v2)
-  - 미인증 하트·댓글: disabled → 활성 + 클릭 시 로그인 유도 — 대세 UX(YouTube·X·Reddit 등 "누르고 싶어진 순간이 로그인 전환 타이밍", disabled는 발견성·접근성 저하). useRequireAuth 공용 훅: modal.confirm("로그인이 필요해요") → 로그인 이동 → 성공 시 returnTo 원위치 복귀. returnTo는 라우터 차이로 v1 location.state / v2 쿼리 파라미터(내부 경로만 허용 — 오픈 리다이렉트 방지, useSearchParams 대신 window.location.search — Suspense 경계 회피로 /login 정적 프리렌더 유지). 댓글 입력값은 모달 취소 후에도 유지
+- [x] (web) 커뮤니티 UI 개선 4종 — 로그인 유도 전환 + 댓글 메타·버튼 정리 (web-v1)
+  - 미인증 하트·댓글: disabled → 활성 + 클릭 시 로그인 유도 — 대세 UX(YouTube·X·Reddit 등 "누르고 싶어진 순간이 로그인 전환 타이밍", disabled는 발견성·접근성 저하). useRequireAuth 공용 훅: modal.confirm("로그인이 필요해요") → 로그인 이동 → 성공 시 returnTo 원위치 복귀. returnTo는 location.state로 전달. 댓글 입력값은 모달 취소 후에도 유지
   - 댓글 메타: 작성일을 닉네임 아래 줄로(세로 스택). 수정/삭제 버튼 텍스트 제거(아이콘만, aria-label 유지 — 게시글 상세 상단 버튼 포함), 삭제 아이콘 DeleteOutlined → CloseOutlined(X)
-  - 테스트: web-v1 192(교체 3·신규 2) / web-v2 197(교체 3·신규 7 — 모달 이동·취소·returnTo 복귀·외부 경로 무시) 전체 통과, 빌드 통과
-  - 확장(2차): 로그인 유도를 전 진입점으로 통일 — ①글쓰기 진입 버튼(composeInput, 양쪽 유일 진입점 전수 확인): 비로그인 클릭 시 requireAuth('/tech/community/write') 모달 → 로그인 후 write로 직행 (requireAuth에 목적지 returnTo 인자 추가) ②RequireAuth 보호 라우트(v2 기준 8곳): 리다이렉트 시 returnTo 전달 — 직접 URL 진입도 로그인 후 원래 목적지 복귀(기존엔 홈으로 튕김) ③댓글은 제출 시점 → 포커스 시점 유도로 전환(YouTube 패턴): textarea 포커스 순간 blur+모달 — "다 쓴 댓글이 로그인 왕복에서 유실"되는 구조적 문제 소멸, 등록 시점 가드는 포커스 우회 대비 안전망 유지. 시점 원칙: 짧은 입력(댓글)도 작성 의도가 보이는 첫 클릭에서, 긴 입력(글 작성)은 진입에서 차단 — draft 유실 방지
-  - 확장 테스트: web-v1 199 / web-v2 206 전체 통과(작성바 모달·RequireAuth returnTo 신규, 등록 가드는 fireEvent.change로 포커스 우회 재현), 빌드 통과
-- [x] (Search) 섹션 검색 UI — web-v1·web-v2 (백엔드 미연동, saveticker.com/news 참고)
+  - 테스트: web-v1 192(교체 3·신규 2) 전체 통과, 빌드 통과
+  - 확장(2차): 로그인 유도를 전 진입점으로 통일 — ①글쓰기 진입 버튼(composeInput, 유일 진입점 전수 확인): 비로그인 클릭 시 requireAuth('/tech/community/write') 모달 → 로그인 후 write로 직행 (requireAuth에 목적지 returnTo 인자 추가) ②RequireAuth 보호 라우트: 리다이렉트 시 returnTo 전달 — 직접 URL 진입도 로그인 후 원래 목적지 복귀(기존엔 홈으로 튕김) ③댓글은 제출 시점 → 포커스 시점 유도로 전환(YouTube 패턴): textarea 포커스 순간 blur+모달 — "다 쓴 댓글이 로그인 왕복에서 유실"되는 구조적 문제 소멸, 등록 시점 가드는 포커스 우회 대비 안전망 유지. 시점 원칙: 짧은 입력(댓글)도 작성 의도가 보이는 첫 클릭에서, 긴 입력(글 작성)은 진입에서 차단 — draft 유실 방지
+  - 확장 테스트: web-v1 199 전체 통과(작성바 모달·RequireAuth returnTo 신규, 등록 가드는 fireEvent.change로 포커스 우회 재현), 빌드 통과
+- [x] (Search) 섹션 검색 UI — web-v1 (백엔드 미연동, saveticker.com/news 참고)
   - 배치: SubTabLayout의 타이틀("기술")과 탭 사이에 검색바(콘텐츠 전체 폭) — 데스크탑 인라인 Input(돋보기 prefix·allowClear·placeholder "검색어를 입력하세요"), 모바일(useIsMobile 768px)은 타이틀 행 우상단 돋보기 버튼 → 검색 오버레이(← 뒤로 + autoFocus, ESC 닫힘). collapseOnScroll 헤더에 포함돼 스크롤 시 함께 숨김. 세 섹션(tech/invest/politics) 자동 적용
   - 동작: Enter 시 trim·빈 값 무시, /{section}/keywords/{encodeURIComponent(키워드)} 이동. 키워드 페이지는 "'제미나이' 검색결과" placeholder 텍스트 + 재검색 바(initialValue) — 결과 목록은 검색 백엔드(todos Search 트랙)에서 연동
-  - web-v2 라우트 재구성: 키워드 페이지가 섹션 레이아웃에 중첩되면 검색바 이중 렌더·ComingSoon 가로채기 문제 → tech·invest·politics 탭 경로를 (tabs) route group으로 이동해 keywords/를 레이아웃 밖 독립 라우트로 (URL 전부 불변). 루트 /invest·/politics는 (tabs) 밖이 되므로 page가 직접 ComingSoon 렌더
-  - 키워드 인코딩: web-v1은 useParams 자동 디코딩, web-v2는 인코딩 상태로 와서 decodeURIComponent(실패 시 원본 폴백)
-  - 테스트: web-v1 신규 21(총 176) / web-v2 신규 22(총 175) — 인코딩·빈 입력 무시·오버레이 열림/닫힘·placeholder 렌더. antd Tabs 렌더 테스트용 ResizeObserver 스텁을 양쪽 setup.ts에 추가(jsdom 미지원)
-- [x] (UMS/Admin) 어드민 활성/비활성 — OWNER 전용 상태 토글 (api-v1·v2 + admin-web)
+  - 키워드 인코딩: web-v1은 useParams 자동 디코딩
+  - 테스트: web-v1 신규 21(총 176) — 인코딩·빈 입력 무시·오버레이 열림/닫힘·placeholder 렌더. antd Tabs 렌더 테스트용 ResizeObserver 스텁을 setup.ts에 추가(jsdom 미지원)
+- [x] (UMS/Admin) 어드민 활성/비활성 — OWNER 전용 상태 토글 (api-v1 + admin-web)
   - PATCH /ums/admin/admin-users/{id}/status {status: ACTIVE|INACTIVE(그 외 400)} — 첫 role 기반 인가: 요청자 비-OWNER 403 ADMIN_ROLE_FORBIDDEN, 대상 OWNER 400 ADMIN_USER_OWNER_IMMUTABLE(요청자가 OWNER뿐이라 자기 자신 자동 차단), 검사 순서 403→404→400
   - INACTIVE 실효성: 로그인·validate-token에서 403 ADMIN_USER_INACTIVE — 로그인은 비밀번호 검증 후 체크(계정 존재 노출 최소화, 비번 오류가 먼저 401)
   - admin-web: 상태 컬럼을 role 분기로 — 내가 OWNER면 Switch(OWNER 행 비활성+Tooltip, 실패 시 쿼리 기반 원복), ADMIN이면 읽기 전용 Tag. '나' Tag는 이메일 컬럼으로 이동(상태 컬럼은 이 기능으로 부활 — 그 전 잠깐 제거했었음)
-  - 테스트 신규: api-v1 20(총 388)·api-v2 11(총 323)·admin-web 9(총 124)
-- [x] (UMS/Admin) 어드민 role 도입 — OWNER/ADMIN (api-v1·v2 + admin-web 표시)
+  - 테스트 신규: api-v1 20(총 388)·admin-web 9(총 124)
+- [x] (UMS/Admin) 어드민 role 도입 — OWNER/ADMIN (api-v1 + admin-web 표시)
   - admin_user.role ENUM('ADMIN','OWNER') NOT NULL DEFAULT 'ADMIN' (수동 DDL — Hibernate 생성문과 일치 확인). OWNER 계정: owner@yologram.link (DB INSERT로 생성)
   - 정책: OWNER는 오직 DB 직접 조작으로만 존재·변경 — 생성 API는 항상 ADMIN(요청에 role 필드 없음), role 변경 API 없음, OWNER는 삭제 API로도 불가(400 ADMIN_USER_OWNER_UNDELETABLE). 삭제 검사 순서: 자기 자신 400 → 404 → OWNER 400
   - 응답에 role 포함(목록·로그인·validate-token). admin-web: 역할 컬럼(OWNER gold Tag)·OWNER 행 삭제 비활성+Tooltip, AuthState에 role 저장
   - 권한 가드(생성·삭제 OWNER 전용 등 role 기반 인가)는 이번 스코프 제외 — 필요 시 todos행
-- [x] (UMS/Admin) 어드민 계정 관리 — 목록·삭제 API(api-v1·v2) + admin-web 어드민 관리 실화면
+- [x] (UMS/Admin) 어드민 계정 관리 — 목록·삭제 API(api-v1) + admin-web 어드민 관리 실화면
   - GET /ums/admin/admin-users?page&size — offset 페이지네이션(page 0-based·size 기본 10·1~100, ApiEnvelopPage 재사용: totalPages·totalCount·first·last), id asc·DELETE /{id}(hard delete) — 자기 자신 삭제 400 ADMIN_USER_SELF_DELETE. 이 규칙 하나로 "최소 1명 어드민" 불변식 자동 보장(마지막 남은 어드민은 자기 자신이라 삭제 불가)
   - admin-web 유저 관리 > 어드민 관리(/ums/admin-users): Table(본인 '나' Tag, 본인 행 삭제 비활성+Tooltip, 상태 Tag)·추가 Modal(기존 생성 API 재사용)·삭제 confirm. antd Table 서버사이드 페이지네이션(pageSize 10 고정, keepPreviousData, 마지막 항목 삭제 시 이전 페이지 보정). 쿼리키 ['adminUsers', page]
-  - 테스트 신규: api-v1 21(총 359)·api-v2 19(총 311)·admin-web 18(총 112). 어드민 목록은 관리 도구 관례상 offset(총건수·페이지 점프)이 적합 — 서비스 웹 무한스크롤(cursor)과 구분
-- [x] (News/Admin) 뉴스 소스 CRUD — api-v1·api-v2 + admin-web 소스 관리 화면
+  - 테스트 신규: api-v1 21(총 359)·admin-web 18(총 112). 어드민 목록은 관리 도구 관례상 offset(총건수·페이지 점프)이 적합 — 서비스 웹 무한스크롤(cursor)과 구분
+- [x] (News/Admin) 뉴스 소스 CRUD — api-v1 + admin-web 소스 관리 화면
   - [x] api-v1: /api/v1/news/admin/tech/sources GET(목록 id asc)/POST(201)/PATCH(부분 수정, 널=미변경)/DELETE(204) — 전부 @AuthenticatedAdminUser 가드. 400 VALIDATION_ERROR(name 1~100·url http/https ≤500)/404 NEWS_SOURCE_NOT_FOUND/409 NEWS_SOURCE_DUPLICATE(수정 시 자기 자신 제외). 클래스는 AdminTechNewsSource* 명명(admin 세그먼트 경로 + Admin 접두 규칙). 테스트 55개, curl 생성→수정→삭제 실검증
   - [x] admin-web: 뉴스 관리 > 기술 뉴스 > 소스 관리(/news/tech/sources — 소스는 섹션 종속 리소스라 기술 뉴스 하위, 사이드바 SubMenu 2단·기본 펼침·최장 프리픽스 매칭. 투자/정치 오픈 시 동일 세트 복제) — Table(URL 새 탭·활성 Switch 토글 즉시 PATCH·실패 시 쿼리 기반 원복)·추가/수정 공용 Modal(백엔드 검증 미러)·삭제 confirm("수집 이력은 유지"). 쿼리키 ['newsSources']. 테스트 23개 신규(총 93)
-  - [x] api-v2 미러: admin_schema/admin_service/admin_router(AdminTechNewsSource* 대칭), TechNewsSourceRepository(save=flush+refresh — api-v1 saveAndFlush 미러). 동일 에러코드·검증 문구. 테스트 34개(총 292)
   - 설계: 엔티티는 워커와 같은 tech_news_source 테이블 매핑만(prod validate 안전, DDL 없음). hard delete 채택 — tech_news가 sourceId를 무FK 참조하지만 표시는 sourceName 스냅샷이라 고아 참조 무해, 수집 중지는 isActive=false가 담당
-- [x] (구조) 백엔드 패키지 도메인 우선 재배치 — domain/{도메인}/{섹션} (api-v1·api-v2·worker)
-  - api-v1·v2: domain/tech/{post,category,comment,news} → domain/{pms,cms,comment,news}/tech (api-v1 70파일·api-v2 32파일 git mv). worker: domain/tech/news → domain/news/tech (23파일). 순수 패키지 이동 — 클래스명·API 경로·테이블·동작 무변경 (부수 수정: basePackages 3곳·import·main.py 라우터 import)
+- [x] (구조) 백엔드 패키지 도메인 우선 재배치 — domain/{도메인}/{섹션} (api-v1·worker)
+  - api-v1: domain/tech/{post,category,comment,news} → domain/{pms,cms,comment,news}/tech (api-v1 70파일 git mv). worker: domain/tech/news → domain/news/tech (23파일). 순수 패키지 이동 — 클래스명·API 경로·테이블·동작 무변경 (부수 수정: basePackages 3곳·import)
   - 근거: MSA 분리 계획(UMS→user-api, PMS→post-api, News→news-api...)이 기능 단위라 도메인 패키지째 이관 가능해야 하고, API 경로(/pms/{section})·어드민 메뉴 구조와도 정합. 섹션별 완전 분리 원칙(공통 베이스 금지·세트 복제)은 트리 순서와 무관하게 유지 — invest 추가 시 domain/pms/invest + InvestPostResource + /pms/invest/posts 세트 복제
   - 구조 변천 기록: domain/pms 평면(초기) → domain/tech/{기능}(섹션 우선, 2026-07) → domain/{도메인}/{섹션}(현행) — 아래 과거 항목들의 패키지 표기는 당시 기준
   - 함정: 패키지 대량 이동 직후 kapt 증분 캐시가 구 패키지 스텁을 물고 Q클래스 미생성 컴파일 실패 가능 — gradlew --stop + build/ 삭제 후 재빌드로 해소
-  - 테스트: api-v1 283 / api-v2 258 / worker 전체 통과, domain.tech 잔여 참조 0
+  - 테스트: api-v1 283 / worker 전체 통과, domain.tech 잔여 참조 0
 - [x] (Admin) 어드민 웹 레이아웃 개편 — 상단 바(최상위) + 사이드바(하위) 2단 내비게이션
   - 번개장터 어드민 문법 미러: Header(로고 + 최상위 Menu horizontal + Avatar·Dropdown 로그아웃) + Sider(현재 섹션의 하위 항목만 Menu inline). 모바일은 Drawer 2단 그룹 유지. 전부 antd 조합(신규 라이브러리 없음)
   - 서브탭(SubTabLayout·UmsPage) 제거 — 사이드바가 하위 분류를 대체. URL은 전부 유지, /news → /news/tech 리다이렉트 + 뉴스 하위 3섹션(기술/투자/정치 — 서비스 웹처럼 기술만 실구현 예정, 나머지 placeholder)
@@ -238,11 +229,11 @@
   - 뉴스 관리 하위를 섹션(기술/투자/정치)으로 나눈 근거: 섹션=경로 세그먼트=테이블 접두사 규칙과 정합, 백엔드 /news/{section}과 1:1. RSS 소스 관리는 추후 뉴스 관리 하위 항목으로 추가 예정
 - [x] (News) 명명 회귀 통일 — article → news 전면 리네이밍 (전 프로젝트)
   - 테이블: tech_article / tech_article_category_mapping / tech_article_source → tech_news / tech_news_category_mapping / tech_news_source. 무중단 이전 절차: CREATE TABLE LIKE + INSERT 초기 copy → 새 코드 배포 → 차분 copy(id LEFT JOIN) → 검증 후 구테이블 drop. 매핑 컬럼 article_id → news_id (RENAME COLUMN)
-  - 코드: api-v1·v2 domain/tech/news(TechNews*, 공개 조회 GET /api/v{n}/news/{section} — deprecated 위임 없이 전환), worker 파이프라인 TechNews*(설정 키 yologram.tech-news.* — SSM 비주입 인라인 값이라 안전), web-v1/v2 라우트 /tech/news·/tech/favorite-news(invest/politics 동일)·NewsCard·useNewsQuery·쿼리키 ['news']·표기 '뉴스'
+  - 코드: api-v1 domain/tech/news(TechNews*, 공개 조회 GET /api/v1/news/{section} — deprecated 위임 없이 전환), worker 파이프라인 TechNews*(설정 키 yologram.tech-news.* — SSM 비주입 인라인 값이라 안전), web-v1 라우트 /tech/news·/tech/favorite-news(invest/politics 동일)·NewsCard·useNewsQuery·쿼리키 ['news']·표기 '뉴스'
   - 근거: 어드민 메뉴(뉴스 관리)·서비스 표기와 명명 일치, News/Article 혼용 제거 — 과거 News→Article 결정 회귀. 크롤러 테스트의 시맨틱 HTML &lt;article&gt; 태그는 도메인 명명이 아니라 유지
-  - 테스트: api-v1 283 / api-v2 258 / worker 74 / web-v1 156 / web-v2 153 전부 통과, 전 프로젝트 article 잔여 참조 0
-- [x] (Count/View) 조회수 — Kinesis 이벤트 스트리밍 + KCL 소비 → 이력·카운트 적재 → metrics.viewCount 응답·web 표시 (api-v1·v2·worker·web-v1·v2 전 스택 완료)
-  - 스택: api-v1·v2가 상세 조회 성공 후 PutRecord(partitionKey=postId, 6필드 JSON) → Kinesis 1샤드(PROVISIONED, 24h 보관) → worker가 Spring Cloud Stream Kinesis binder **KCL 모드**로 batch consume → tech_post_view(이력) + tech_post_view_count(1:1). 댓글·좋아요의 동기 DB 카운트와 대비되는 고빈도 쓰기 패턴 전시
+  - 테스트: api-v1 283 / worker 74 / web-v1 156 전부 통과, 전 프로젝트 article 잔여 참조 0
+- [x] (Count/View) 조회수 — Kinesis 이벤트 스트리밍 + KCL 소비 → 이력·카운트 적재 → metrics.viewCount 응답·web 표시 (api-v1·worker·web-v1 전 스택 완료)
+  - 스택: api-v1이 상세 조회 성공 후 PutRecord(partitionKey=postId, 6필드 JSON) → Kinesis 1샤드(PROVISIONED, 24h 보관) → worker가 Spring Cloud Stream Kinesis binder **KCL 모드**로 batch consume → tech_post_view(이력) + tech_post_view_count(1:1). 댓글·좋아요의 동기 DB 카운트와 대비되는 고빈도 쓰기 패턴 전시
   - 발행: 실패를 삼킨다(runCatching) — 조회 응답이 스트림 장애로 깨지지 않게. 발행 비활성(기본값)이거나 스트림 미설정이면 스킵하고, enabled=true인데 스트림이 비면 warn(조용한 0건 방지). apiCallTimeout 1s/attempt 500ms
   - 멱등: view_key UNIQUE(`{postId}:{viewer}:{viewDate}`)가 전부다. viewer=u{uid}/i{ip}/unknown, viewDate=occurredAt 절삭. Kinesis at-least-once 재전달과 새로고침 중복 발행을 uk 하나로 흡수해 Redis SETNX 같은 별도 dedup 장치가 불필요. viewDate를 처리 시각이 아니라 occurredAt 기준으로 잡는 게 핵심 — 재처리 시 날짜가 달라지면 같은 조회가 새 키를 얻어 멱등이 깨진다
   - 적재: 배치 내 distinct → 기존 view_key 배치 제외 → INSERT IGNORE(반환 행수 1/0으로 신규 확정) → postId별 delta 합산해 카운트 upsert 1회. 이력·카운트 한 트랜잭션, 체크포인트는 커밋 이후(먼저 찍으면 유실, 나중이면 중복이고 중복은 uk가 흡수)
@@ -250,12 +241,12 @@
   - 이력 정리: 30일 초과분 청크 삭제(1000행·청크마다 별도 트랜잭션 — 대량 DELETE가 소비와 락 경합하지 않게), 회차 상한 100청크. 임계 시각은 UTC(occurred_at이 producer 기준 UTC 벽시계라 JVM TZ(KST)로 잡으면 실제 보관이 29일 15시간이 된다)
   - 하루 경계: producer 컨테이너가 TZ 미설정이라 occurredAt이 UTC 벽시계이고, worker가 변환 없이 절삭해 경계가 KST 09:00이다. 조회수는 누적값만 노출하므로 현행 유지 — 일별 통계를 노출하는 시점에 이벤트에 오프셋을 싣는 쪽으로 전환
   - 사고 ①CI·prod 기동 실패: binder가 awspring CredentialsProviderAutoConfiguration을 끌어오는데 이 자동설정이 빈 생성 시점에 리전을 요구한다. 자동 탐색 체인(AWS_REGION→프로파일→EC2 IMDS)이 CI·ECS Fargate 어디서도 채워지지 않아 "Unable to load region"으로 컨텍스트를 띄우는 모든 테스트가 실패 → spring.cloud.aws.region.static 고정으로 해소
-  - 사고 ②조회 IP가 VPC 내부 주소(10.0.2.195): API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고 X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐 → 통합에 `overwrite:header.X-Client-Ip` 매핑 추가 + 양쪽 IP 리졸버가 이 헤더를 최우선 사용(overwrite라 클라이언트 위조값은 덮인다). 방치하면 비로그인 조회 전체가 한 키로 접혀 글당 하루 1건으로 과소집계
+  - 사고 ②조회 IP가 VPC 내부 주소(10.0.2.195): API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고 X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐 → 통합에 `overwrite:header.X-Client-Ip` 매핑 추가 + IP 리졸버가 이 헤더를 최우선 사용(overwrite라 클라이언트 위조값은 덮인다). 방치하면 비로그인 조회 전체가 한 키로 접혀 글당 하루 1건으로 과소집계
   - 사고 ③소비 정지: 0.25vCPU/512MB에서 KCL의 Netty 이벤트 루프가 CPU를 얻지 못해 SDK 커넥션 획득 타임아웃이 반복되고 iterator가 전진하지 못했다(IteratorAge 0→40분, 체크포인트 고정, ECS exec까지 무응답). 뉴스 배치(RSS+LLM read timeout 60초)와 같은 코어를 다투는 구조가 원인 → 0.5vCPU/1GB 상향으로 해소. 진단이 늦어진 이유는 로그가 OTLP(Grafana Cloud) 전용이고 CloudWatch Logs가 없어서 — 비용 때문에 로그 적재는 추가하지 않기로 결정
-  - prod 검증: 리스 테이블 자동 생성(PAY_PER_REQUEST) → v1·v2 양쪽 경로 발행 → 소비 → 이력·카운트 적재 → 실 IP 기록 → 같은 글 재조회 시 카운트 불변(멱등). 스트림 get-records로 발행 페이로드 직접 확인
-  - 응답·화면 노출: metrics에 viewCount 필드 추가(무브레이킹 — 좋아요 때 정한 규약대로 평면 필드 신설 없음). api-v1·v2가 tech_post_view_count를 세 번째 조인으로 붙이고(leftJoin/outerjoin + coalesce(0), 1:1이라 row 뻥튀기 없음) web-v1·v2 카드·상세에 EyeOutlined로 표시. API 쪽 TechPostViewCount는 읽기 전용 엔티티 — 증감 리포지토리를 두지 않는다(동기 갱신 경로가 생기면 이벤트 파이프라인과 이중 소스가 되므로)
-  - 패키지: 발행 api-v1·v2 domain/pms/tech/publisher/event, 구독 worker domain/pms/tech/subscriber/event — 외부 소스를 도메인 하위에서 다루는 결정(뉴스 수집이 domain/news/tech/client에 있는 것과 같은 결)이고 event=스트림(Kinesis)·message=SQS로 수단을 가른다. 이벤트 계약 클래스도 같은 자리에 두어 발행·구독 트리가 대칭
-  - 설정 경로도 대칭: 발행 yologram.events.publish.post-view.{enabled,stream} / 구독 yologram.events.subscribe.post-view.enabled. 둘 다 기본 비활성이라 로컬·테스트가 prod 스트림·체크포인트를 건드리지 않는다. api-v2는 yaml이 없어 평면 대문자 매핑(POST_VIEW_PUBLISH_ENABLED/POST_VIEW_PUBLISH_STREAM, prod는 Dockerfile ENV)
+  - prod 검증: 리스 테이블 자동 생성(PAY_PER_REQUEST) → api-v1 경로 발행 → 소비 → 이력·카운트 적재 → 실 IP 기록 → 같은 글 재조회 시 카운트 불변(멱등). 스트림 get-records로 발행 페이로드 직접 확인
+  - 응답·화면 노출: metrics에 viewCount 필드 추가(무브레이킹 — 좋아요 때 정한 규약대로 평면 필드 신설 없음). api-v1이 tech_post_view_count를 세 번째 조인으로 붙이고(leftJoin + coalesce(0), 1:1이라 row 뻥튀기 없음) web-v1 카드·상세에 EyeOutlined로 표시. API 쪽 TechPostViewCount는 읽기 전용 엔티티 — 증감 리포지토리를 두지 않는다(동기 갱신 경로가 생기면 이벤트 파이프라인과 이중 소스가 되므로)
+  - 패키지: 발행 api-v1 domain/pms/tech/publisher/event, 구독 worker domain/pms/tech/subscriber/event — 외부 소스를 도메인 하위에서 다루는 결정(뉴스 수집이 domain/news/tech/client에 있는 것과 같은 결)이고 event=스트림(Kinesis)·message=SQS로 수단을 가른다. 이벤트 계약 클래스도 같은 자리에 두어 발행·구독 트리가 대칭
+  - 설정 경로도 대칭: 발행 yologram.events.publish.post-view.{enabled,stream} / 구독 yologram.events.subscribe.post-view.enabled. 둘 다 기본 비활성이라 로컬·테스트가 prod 스트림·체크포인트를 건드리지 않는다
 - [x] (Search) OpenSearch 셀프호스팅 인프라 — Lightsail 단일 노드 + Dashboards + Caddy
   - AWS 관리형(t3.small.search $40.88/월, RI 불가)이 부담이라 Lightsail small_3_0(2GB, $10/월)에 Docker Compose로 OpenSearch + Dashboards + Caddy를 올렸다. opensearch.yologram.link / opensearch-dashboard.yologram.link, Caddy가 Let's Encrypt 인증서를 자동 발급·갱신
   - ECS를 택하지 않은 이유: OpenSearch가 요구하는 vm.max_map_count=262144를 Fargate에서 설정할 수 없다(systemControls 허용 목록이 kernel 일부·fs.mqueue·net.*뿐). 데이터 영속도 문제 — managed EBS는 태스크 수명주기에 묶여(deleteOnTermination 기본 true) 재기동 시 같은 볼륨이 붙지 않는다. Lightsail은 인스턴스 디스크에 바인드 마운트라 재시작·컨테이너 교체에도 데이터가 남고, 자동 스냅샷(일 1회·7일 롤링 고정)으로 인스턴스 소실까지 커버
@@ -278,7 +269,7 @@
   - 예외 처리: 범위 오류를 IllegalArgumentException(require)로 던지면 전역 폴백에서 500이 되어 Swagger에 적은 400과 어긋난다 → search 도메인 예외(InvalidIndexRangeException)와 핸들러를 신설
   - 색인 대상 데이터는 worker infra/client/pms에서 네이티브 쿼리로 읽는다(tech_post + 댓글·좋아요·조회 카운트 조인, 카테고리는 1:N이라 별도 조회) — 검색 도메인이 원본 테이블을 직접 매핑하지 않는다는 경계 규칙
   - IAM은 방향별 최소 권한: api-v1은 SendMessage만, worker는 Receive/Delete/ChangeVisibility만
-  - OpenSearch 접속은 opensearch.main.{uri,username,password} 3개를 SSM에 두고(전부 SecureString) 스위치(enabled)는 yaml에 둔다 — 환경별 고정값이라 파라미터로 뺄 이유가 없다. 이름은 worker·api-v1·v2가 동일(같은 클러스터를 가리키는 값이 서비스마다 다른 키를 갖지 않게)하고, api-v1·v2는 검색 API 구현 전이라 자리만 확보했다. uri는 tf가 실제 값을 관리하고 자격증명만 PLACEHOLDER + ignore_changes
+  - OpenSearch 접속은 opensearch.main.{uri,username,password} 3개를 SSM에 두고(전부 SecureString) 스위치(enabled)는 yaml에 둔다 — 환경별 고정값이라 파라미터로 뺄 이유가 없다. 이름은 worker·api-v1이 동일(같은 클러스터를 가리키는 값이 서비스마다 다른 키를 갖지 않게)하고, api-v1은 검색 API 구현 전이라 자리만 확보했다. uri는 tf가 실제 값을 관리하고 자격증명만 PLACEHOLDER + ignore_changes
   - api-v1 로컬 실측(prod 프로파일): 단건 1건·범위 1~45가 20건 청크로 3건(1-20/21-40/41-45) 발행, 잘못된 범위 400 INVALID_INDEX_RANGE, 전체 인덱싱은 max(id) 1200까지 60여 건을 뿌리면서도 응답 202/7.8ms. 일반 유저 토큰은 물론 audience만 yologram.admin으로 위조한 토큰도 401 — 유저용·어드민용 JWT secret이 SSM에서부터 분리돼 있어 서명이 맞지 않는다
   - 테스트: api-v1 신규 32(서비스 청크 분할·경계·발행자 스킵/캐시/실패 전파·리소스 202/400/401), worker 신규 11(정상·버리는 메시지·재전달) 전체 통과
 - [x] (구조) config를 관심사별 하위 패키지로 분리 — api-v1·worker
@@ -286,33 +277,28 @@
   - api-v1: database(DataSource·JPA·QueryDSL)·observability·kinesis·sqs·redis·security·ses·web·async / worker: database·observability·redis·opensearch·scheduling
   - JpaConfig·QuerydslConfig는 DB 관심사라 database로, OTEL은 별도 관심사라 observability로. 동작 변경 없이 패키지 선언과 import만 바뀐다(git이 전부 rename으로 인식)
   - 자동 치환 시 함정: 주석·KDoc에 등장하는 클래스명("SesConfig와 동일 관례")을 코드 참조로 오인해 unused import가 붙는다. worker 작업에서는 KDoc·주석을 걷어낸 뒤 참조를 검사해 피했다
-- [x] (전 서비스) 타임존 KST 통일 — api-v1·api-v2에 기본 타임존 고정
+- [x] (전 서비스) 타임존 KST 통일 — api-v1에 기본 타임존 고정
   - 증상: 같은 게시글의 createdAt이 api-v1 응답은 05:23:50, 검색 색인 문서는 14:23:50으로 9시간 어긋났다. 검색 인덱싱을 붙이면서 두 값을 나란히 보게 되어 드러났다
-  - 원인: worker만 Application.kt에서 TimeZone.setDefault(Asia/Seoul)를 했고 api-v1·v2는 컨테이너 기본(UTC)이었다. api가 UTC 벽시계로 저장한 값을 KST JVM인 worker가 읽어 +9가 됐다. hibernate.jdbc.time_zone·serverTimezone은 원래 양쪽 다 Asia/Seoul이라 이 설정이 아니라 JVM TZ가 갈랐다
+  - 원인: worker만 Application.kt에서 TimeZone.setDefault(Asia/Seoul)를 했고 api-v1은 컨테이너 기본(UTC)이었다. api가 UTC 벽시계로 저장한 값을 KST JVM인 worker가 읽어 +9가 됐다. hibernate.jdbc.time_zone·serverTimezone은 원래 양쪽 다 Asia/Seoul이라 이 설정이 아니라 JVM TZ가 갈랐다
   - 같은 뿌리의 선례가 이미 있었다: 조회 이벤트의 occurredAt이 UTC 벽시계라 하루 경계가 KST 09:00이 되고, 이력 정리 임계를 UTC로 잡아야 했던 문제(위 항목). 그때는 우회했고 이번에 근본을 고쳤다
   - 방향은 UTC 통일이 아니라 KST 통일을 택했다 — 번장 전 서비스(bun-pms-api·bun-myhome-api·bun-video-api·bun-proshop-worker 등)가 예외 없이 Application.kt에서 KST를 고정하는 방식이고, 국내 서비스라 UTC를 경유할 이유가 없다. 변환 지점이 없으면 변환 실수도 없다. UTC로 가면 이미 저장된 값의 의미가 바뀌어 마이그레이션 판단이 더 커진다
-  - api-v1은 App.kt에서 TimeZone.setDefault, api-v2는 Dockerfile ENV TZ=Asia/Seoul (Python은 코드가 아니라 환경변수로 잡는다. python:3.12-slim에 tzdata가 포함돼 있어 추가 설치가 필요 없음을 컨테이너로 실측 확인)
+  - api-v1은 App.kt에서 TimeZone.setDefault
   - 기존 데이터는 배포 후 +9시간 UPDATE로 보정(tech_post·tech_post_comment·user·admin_user·tech_category·tech_news_source). 순서가 중요하다 — SQL을 먼저 돌리면 배포 전까지 생성된 데이터가 다시 어긋난다
   - tech_post_view.occurred_at도 대상이었다 — worker가 저장하지만 값을 만든 건 api-v1이라 UTC 벽시계였다. "worker 소유 테이블은 이미 KST"라는 첫 판단이 틀렸고, 소유자가 아니라 값을 만든 주체를 봐야 했다
   - 보정 중 tech_post·tech_post_comment에만 +9가 두 번 적용됐다. 판정 근거 두 가지 — ①배포 전 API로 관측해둔 값(tech_post#1200 = 05:23:50) 대비 +18h인데 admin_user는 +9h였다 ②tech_post_view는 view_key에 발급 당시 날짜가 박혀 한 번만 적용됐음이 자명한데, 그 조회 기록과 댓글 시각이 9시간 벌어져 있었다. -9h로 되돌리자 21:16~21:30 한 세션으로 인터리브됐다(view→comment→view→comment). 되돌리기 전 90행 원본 값을 파일로 백업
   - 교훈: 이런 보정은 "배포 전 관측값"을 남겨두면 사후 판정이 가능하다. 관측값이 없던 user·tech_category는 인접 구문(admin_user)의 판정과 테이블 간 정합성(tech_news_source 등록 19:24 → 첫 수집 19:50, 26분 간격)으로 간접 판정했다
   - 최종 검증: DB·api-v1·OpenSearch 3자가 게시글 1200·1199·1175에서 모두 일치. 재인덱싱 86건, DLQ 0
-- [x] (Search) 어드민 인덱싱 페이지 (admin-web) + api-v2 인덱싱 미러링
+- [x] (Search) 어드민 인덱싱 페이지 (admin-web)
   - admin-web: 전체(확인 모달 — 게시글 수에 비례한 부하 경고)·범위(from~to)·단건(id) 세 블록. 세 요청 모두 202라 "발행됨"까지만 알리고 진행률은 표시하지 않는다 — 큐 깊이를 노출하는 엔드포인트가 없어서다(필요해지면 상태 조회 API를 추가). 「검색 관리」 메뉴 섹션 신설
   - 범위 검증은 프론트에서 중복하지 않고 서버 400(INVALID_INDEX_RANGE) 메시지를 그대로 노출한다 — 규칙이 한 곳에만 있는 편이 어긋날 여지가 없다
-  - api-v2 미러링: publisher/message(계약 + SQS 발행자, 큐 URL 캐시, 실패 전파)·service(20건 청크·max(id) 전체)·router(PUT 3개 202 + 어드민 가드). 메시지 본문은 api-v1(Jackson)과 바이트 수준 동일(`{"target":"TECH_POST","from":1,"to":1}`)하도록 separators로 공백을 제거했고 테스트로 고정
-  - api-v1의 @Async("sqsTaskExecutor")에 대응하는 것은 FastAPI BackgroundTasks다 — 전체 인덱싱만 넘기고 즉시 202. 백그라운드 예외도 호출자에게 전달되지 않으므로 동기 full_index는 실패를 전파하고 백그라운드 진입점만 삼킨다(양쪽을 각각 테스트로 고정)
-  - api-v2는 코드가 아니라 컨테이너 ENV로 스위치를 준다(POST_INDEX_PUBLISH_ENABLED/QUEUE, Dockerfile). IAM sqs-send 정책은 인프라 작업에서 미리 넣어둬 tf 변경이 없었다
-  - 경로 파라미터 타입 오류는 api-v2도 400이다 — ValidationExceptionHandler가 FastAPI의 422를 400으로 매핑해 api-v1과 동작이 같다(테스트로 확인)
-  - 테스트: admin-web 신규 8개(총 132, 상단 메뉴 개수 검증을 5→6으로 갱신) / api-v2 신규 38개(총 485). 빌드 통과
-- [x] (Search) 검색 결과 UI — web-v1·web-v2 (목 데이터, 엔드포인트 연동 전)
+  - 테스트: admin-web 신규 8개(총 132, 상단 메뉴 개수 검증을 5→6으로 갱신). 빌드 통과
+- [x] (Search) 검색 결과 UI — web-v1 (목 데이터, 엔드포인트 연동 전)
   - 대상별 탭으로 나눴다: [커뮤니티 N | 뉴스 M]. 한 목록에 섞지 않은 이유는 ①스키마가 다르고(author·metrics vs source·publishedAt) ②_score가 인덱스별 IDF로 계산돼 서로 비교하면 문서 수가 적은 쪽이 유리해지기 때문. 각 탭이 자기 페이징·정렬을 갖는다
-  - 섹션 탭(뉴스·관심뉴스·커뮤니티·채용)과는 별개다 — 검색 결과 탭에는 검색 가능한 대상만 올라온다(관심뉴스는 개인화 목록, 채용은 화면 미구현). 검색 결과 페이지는 이미 (tabs) 밖 독립 라우트라 섹션 탭을 물려받지 않는다
+  - 섹션 탭(뉴스·관심뉴스·커뮤니티·채용)과는 별개다 — 검색 결과 탭에는 검색 가능한 대상만 올라온다(관심뉴스는 개인화 목록, 채용은 화면 미구현).
   - 페이징은 무한 스크롤이 아니라 페이지 네비게이션(antd Pagination). 피드·뉴스·내 글은 모두 커서 무한 스크롤인데 검색만 다르게 한 이유: 총 건수가 검색 품질의 피드백이고(커서로는 만들 수 없다), 결과에서 상세로 들어갔다 돌아올 때 위치가 유지돼야 한다. 백엔드를 offset으로 만들면 프론트에서 둘 다 가능하지만 커서로 만들면 페이지 번호가 불가능하다 — 번장 검색 API도 PageRequest(from, size, sort)로 offset이다
   - 정렬은 연관도순(기본)·최신순 전환. 정렬이 바뀌면 순서가 달라지므로 1페이지로 되돌린다
-  - web-v1은 NewsCard가 TechNewsPage의 로컬 컴포넌트여서 components/news로 추출했다(카드 CSS가 페이지 스타일과 겹치지 않아 깨끗하게 분리됨) — web-v2와 같은 위치가 되어 구조도 맞아졌다
-  - 함정: 결과 목록에 PostCard를 쓰면서 react-query가 필요해져 기존 검색 페이지 테스트가 깨졌다(QueryClient 없음 → renderWithProviders로 교체 → 그 Provider가 usePathname을 참조해 모킹 추가)
-  - 테스트: web-v2 206 / web-v1 199 전체 통과, 빌드 통과
+  - web-v1은 NewsCard가 TechNewsPage의 로컬 컴포넌트여서 components/news로 추출했다(카드 CSS가 페이지 스타일과 겹치지 않아 깨끗하게 분리됨)
+  - 테스트: web-v1 199 전체 통과, 빌드 통과
 - [x] (Search) 게시글 검색 엔드포인트 — api-v1 (GET /search/tech/posts)
   - multi_match(title^2·content)로 nori 형태소 기준 검색. 제목 가중치 2배 — 제목이 맞는 글이 본문만 맞는 글보다 위로 온다. 실측: "쿠"는 0건이고 "쿠쿠쿠"는 1건(형태소 토큰이 맞아야 걸린다), "게시글" 44건·"내용" 7건
   - 페이징은 offset(page→from). 프론트가 페이지 네비게이션을 쓰고 총건수·페이지 수가 필요하다. max_result_window(10000) 초과는 SEARCH_PAGE_TOO_DEEP(400)으로 끊는다 — 방치하면 엔진 예외가 500이 된다
@@ -323,21 +309,17 @@
   - 응답은 목록 API와 같은 스키마(TechPostSummaryResponse) + ApiEnvelopPage. 프론트가 같은 카드를 재사용한다
   - 조건부 빈(opensearch.main.enabled)이라 통합 테스트에서 컨트롤러가 등록되지 않아 404가 났다 — @TestPropertySource로 켜서 해결. worker에서 조건부 빈 때문에 배포 후에야 mapper 문제를 발견한 선례가 있어 문서 역직렬화 계약도 단위 테스트로 고정했다
   - 테스트 34개(검증·페이지 계산·응답 조립·개인화·역직렬화 계약) 통과. 로컬 prod 프로파일로 실 OpenSearch 조회·정렬·페이징·400 4종 실측
-- [x] (Search) 게시글 검색 api-v2 미러링 + 비활성 응답 계약 통일(503)
-  - api-v1과 같은 계약: 경로·파라미터·camelCase 응답·에러 코드·정렬 enum이 동일. 실측으로 두 API가 같은 질의에 같은 총건수(44)·같은 순서(LATEST: 1050·1049·1048…)·검증 4종 400을 내는 것 확인
-  - api-v2 구조: document.py가 worker의 camelCase JSON을 snake_case로 매핑, repository가 질의, search_service가 페이지 계산·조립, search_router가 선택 인증. 인덱싱 서비스와 파일을 분리했다(service.py / search_service.py — 관심사가 다르다)
-  - 비활성 환경 응답을 503 SEARCH_UNAVAILABLE로 통일했다. 처음에 api-v1은 조건부 빈(404), api-v2는 조건부 라우터로 갈렸는데, 미러링 프로젝트에서 응답 코드가 다른 것은 혼란을 부르고 404는 "없는 경로"로 오해된다. api-v1은 @Lazy 빈 + ObjectProvider로 늦게 만들어 조건부를 없애고(설정이 비면 URI 파싱에서 실패하므로 기동 시점 생성을 피해야 한다) 서비스가 판정한다
-  - api-v2 조건부 라우터를 없앤 계기: 전체 테스트에서 검색 라우터 테스트만 깨졌다 — app.main이 다른 테스트에 먼저 임포트되면 그 시점엔 enabled=false라 라우터가 등록되지 않는다. conftest로 전역 환경변수를 심는 것은 테스트 편의로 프로덕션 구조를 비트는 것이라 택하지 않았다
-  - 함정: UmsApiClient가 Protocol인데 인스턴스화해 TypeError가 났다. 단위 테스트는 목을 주입해 통과하고 실제 호출에서만 드러난다 — 로컬 실측으로 잡았다
+- [x] (Search) 게시글 검색 비활성 응답 계약 통일(503)
+  - 비활성 환경 응답을 503 SEARCH_UNAVAILABLE로 통일했다. 처음에 api-v1은 조건부 빈(404)이었는데, 404는 "없는 경로"로 오해된다. api-v1은 @Lazy 빈 + ObjectProvider로 늦게 만들어 조건부를 없애고(설정이 비면 URI 파싱에서 실패하므로 기동 시점 생성을 피해야 한다) 서비스가 판정한다
   - 로컬 검증 중 DB 연결 실패가 두 번 있었는데 둘 다 VPN 때문이었다(RDS SG). 해제 후 정상 — 조회 IP 문제(done.md 사고 ②)와 같은 계열이라 로컬 검증 시 먼저 확인할 것
-  - 테스트: api-v2 신규 38개(총 523) / api-v1 503 케이스 추가 후 전체 통과
-- [x] (Search) 검색 결과 실데이터 연결 — web-v1·web-v2 (커뮤니티 탭)
-  - 목 데이터를 검색 API로 교체. web-v1은 api-v1, web-v2는 api-v2를 쓴다(각자 짝이 있는 버전) — api-v2 미러링이 web-v2 연결의 선행 조건이었다
+  - 테스트: api-v1 503 케이스 추가 후 전체 통과
+- [x] (Search) 검색 결과 실데이터 연결 — web-v1 (커뮤니티 탭)
+  - 목 데이터를 api-v1 검색 API로 교체
   - useInfiniteQuery가 아니라 useQuery + placeholderData: 페이지 네비게이션은 페이지를 누적하지 않고, placeholderData로 이전 결과를 유지해 페이지 전환 시 목록이 깜빡이지 않게 했다
   - 카테고리 이름은 색인에 없어(categoryIds만) 카테고리 API로 매핑한다 — 닉네임을 색인에 넣지 않은 것과 같은 이유(변경 시 재색인 회피)
   - 오류는 서버 메시지를 그대로 노출한다(503 SEARCH_UNAVAILABLE·400 SEARCH_PAGE_TOO_DEEP) — 프론트에서 문구를 따로 만들면 백엔드와 어긋난다
   - 뉴스 탭은 ComingSoon. 탭 라벨의 건수는 제거했다 — 부모가 자식의 검색 결과를 알려면 상태를 끌어올려야 하고, 총 건수는 이미 각 결과 영역에 "총 N건"으로 있다
-  - 테스트: web-v2 신규 11(총 217) / web-v1 신규 11(총 210) — 요청 파라미터·페이지 전환·정렬 변경 시 1페이지 복귀·503/400 메시지·상세 이동·뉴스 탭 안내. 양쪽 빌드 통과
+  - 테스트: web-v1 신규 11(총 210) — 요청 파라미터·페이지 전환·정렬 변경 시 1페이지 복귀·503/400 메시지·상세 이동·뉴스 탭 안내. 빌드 통과
 - [x] (Search) 검색 정확도 개선 — standard 서브필드 + operator AND (인덱스 v2)
   - 증상: "마이그레이션" 검색에 56건이 나오고 Kafka·Docker 등 무관한 글이 섞였다
   - 원인 ①nori 사전에 없는 외래어를 문맥마다 다르게 쪼갠다 — 같은 "마이그레이션"이 `그레|이`(단독), `마이|그레|이`(SQLAlchemy 2.0 뒤), `마|이|그레이|션`(TypeScript 5.5 뒤)로 갈렸다. 그래서 쿼리 옵션만으로는 못 잡는다(AND로 바꿔도 검색어 토큰과 문서 토큰이 달라 TypeScript 글이 빠졌다) ②multi_match 기본 operator가 OR이라 한 글자 토큰 "이" 하나에 대량 매칭
@@ -356,30 +338,29 @@
   - title·summary에 standard 서브필드를 처음부터 넣었다 — 게시글이 외래어 때문에 v2로 올라간 이유를 반복하지 않는다
   - 뉴스는 worker 소유 도메인이라 리포지토리를 직접 쓴다(게시글은 pms가 api 소유라 infra/client 경유였다)
   - 색인 서비스는 조건부 빈이라 검색이 꺼진 환경에는 없다 — 요약 배치는 ObjectProvider로 부재를 확인하고 건너뛴다(직접 주입하면 검색을 끈 환경에서 배치까지 기동 실패한다)
-  - 클래스명 정리: 큐를 공유하게 되면서 TechPostIndexMessage·TechPostIndexSubscriber가 뉴스도 다루는데 이름은 게시글만 가리켰다 → TechIndexingMessage·TechIndexingMessageSubscriber(worker)·TechIndexingMessagePublisher(api)로 세 프로젝트 함께 변경
-  - 테스트: worker 신규 7개(배치 끝 1회 색인·전환 없으면 미호출·색인 실패해도 배치 성공·검색 꺼진 환경 건너뛰기·TECH_NEWS 분기·재전달·target 계약). 세 프로젝트 전체 통과
-- [x] (Search) 뉴스 인덱싱 발행 — api-v1·api-v2 어드민 API + admin-web 페이지
+  - 클래스명 정리: 큐를 공유하게 되면서 TechPostIndexMessage·TechPostIndexSubscriber가 뉴스도 다루는데 이름은 게시글만 가리켰다 → TechIndexingMessage·TechIndexingMessageSubscriber(worker)·TechIndexingMessagePublisher(api)로 함께 변경
+  - 테스트: worker 신규 7개(배치 끝 1회 색인·전환 없으면 미호출·색인 실패해도 배치 성공·검색 꺼진 환경 건너뛰기·TECH_NEWS 분기·재전달·target 계약). 전체 통과
+- [x] (Search) 뉴스 인덱싱 발행 — api-v1 어드민 API + admin-web 페이지
   - PUT /search/admin/tech/news/indexing{,/{id},/{from}/{to}} — 게시글과 같은 경로 규칙·같은 큐를 쓰고 메시지 target만 TECH_NEWS다
-  - 게시글과 뉴스가 쪼개기·발행 로직을 공유한다(AdminTechIndexingPublisher / indexing_publisher) — 대상이 늘어도 청크 크기·범위 검증·전체 인덱싱 상한 계산이 한 곳에 있다. 서비스는 대상과 max id만 정한다
+  - 게시글과 뉴스가 쪼개기·발행 로직을 공유한다(AdminTechIndexingPublisher) — 대상이 늘어도 청크 크기·범위 검증·전체 인덱싱 상한 계산이 한 곳에 있다. 서비스는 대상과 max id만 정한다
   - 평상시 뉴스 색인은 이 API가 아니라 worker의 요약 배치가 직접 한다. 이 API는 그 실시간 경로가 놓친 구간을 메우는 보정 도구다 — 색인 실패로 빠진 건, 매핑 변경 후 재색인, 검색을 나중에 켠 경우의 과거 데이터
   - admin-web은 게시글과 화면을 공유한다(IndexingPage에 target prop 추가) — 조작이 전체·범위·단건으로 동일하고 경로·라벨만 다르다. 별도 페이지로 두면 같은 화면이 둘로 갈려 유지비만 는다. 파일명도 대상 중립으로 정리(postIndexing.ts → indexing.ts, useIndexAllPostsMutation → useIndexAllMutation)
   - prod 검증: 전체 인덱싱 202 → 46개 메시지 소진, 뉴스 50건 → 908건(DB SUMMARIZED 908과 일치, FAILED 9는 요약이 없어 대상 아님), DLQ 0. 색인에서 한 건을 지우고 단건 인덱싱으로 복구되는 것까지 확인
-  - api-v2 파일명도 대상별로 정리: service.py·router.py → post_indexing_service.py·post_indexing_router.py (뉴스가 생기면서 이름만으로 대상을 알 수 없게 됐다)
-- [x] (Search) 뉴스 검색 API — api-v1·api-v2
+- [x] (Search) 뉴스 검색 API — api-v1
   - GET /search/tech/news?q&page&size&sort — 게시글 검색과 같은 구조(offset 페이징·정렬 2차 키·trackTotalHits·max_result_window 400·비활성 503)
   - 검색 대상은 title·summary다. 본문이 아닌 이유: 색인에 원문 본문이 없다(RSS는 발췌만 주고 우리가 가진 전문은 LLM 한국어 요약이다). 사용자가 화면에서 읽는 텍스트와 검색 대상이 같아진다
   - "최신순"의 기준 시각이 게시글과 다르다 — 게시글은 작성 시각(createdAt), 뉴스는 발행 시각(publishedAt)이다. 뉴스 목록 API 정렬과 같은 기준을 써야 목록과 검색의 순서가 어긋나지 않는다
   - 응답은 뉴스 목록 API와 같은 TechNewsResponse. 색인에 없는 값은 카테고리 라벨뿐이라 문서의 categoryIds로 cms에서 배치 해석한다(게시글 검색이 닉네임을 ums에서 채우는 것과 같은 구조) — 라벨을 색인하면 이름이 바뀔 때마다 재색인이 필요하다
   - 게시글 검색과 달리 인증을 받지 않는다 — 뉴스에는 개인화 값(likedByMe 같은)이 없다
-  - 정렬 enum을 게시글·뉴스 공용으로 바꿨다(TechPostSearchSort → TechSearchSort, api-v1·v2 동시) — 값이 같고 대상만 늘어난다
+  - 정렬 enum을 게시글·뉴스 공용으로 바꿨다(TechPostSearchSort → TechSearchSort) — 값이 같고 대상만 늘어난다
   - 색인 문서 역직렬화 테스트를 뉴스에도 뒀다 — OpenSearch 설정이 조건부라 통합 테스트가 이 계약을 검증하지 못한다(worker에서 같은 이유로 mapper 문제를 배포 후에 발견했다)
-  - prod 검증: "마이그레이션" 28건·10페이지, api-v1과 api-v2의 결과·순서·총건수 동일, 400 4종 동일
-- [x] (Search) 검색 결과 뉴스 탭 — web-v1·web-v2 (ComingSoon 대체)
+  - prod 검증: "마이그레이션" 28건·10페이지, 400 4종 확인
+- [x] (Search) 검색 결과 뉴스 탭 — web-v1 (ComingSoon 대체)
   - 게시글 결과(PostSearchResults)와 같은 구조이고 카드·데이터만 다르다. 두 결과 컴포넌트가 스타일(SearchResults.module.css)과 정렬 전환·페이지 네비게이션을 공유한다
   - 뉴스 결과에는 basePath가 없다 — 뉴스는 상세 페이지가 없고 카드가 원문 링크로 바로 나간다. 카테고리 API도 부르지 않는다(응답이 이미 라벨 문자열이다)
   - 검색 api 모듈을 SearchPage<T> 제네릭으로 정리하고 쿼리 조립(toQuery)을 공유했다 — 대상이 늘 때 페이지 응답 타입을 매번 복사하지 않는다
-  - 테스트: 양쪽 신규 9개씩(총 web-v1 219 / web-v2 226) — 요청 파라미터·페이지 전환·정렬 변경 시 1페이지 복귀·원문 링크 target·503/400 메시지. 키워드 페이지의 "준비 중" 케이스는 실데이터 렌더 검증으로 교체
-- [x] (Web) 관심 뉴스·채용 탭 숨김 — web-v1·web-v2
+  - 테스트: 신규 9개(총 web-v1 219) — 요청 파라미터·페이지 전환·정렬 변경 시 1페이지 복귀·원문 링크 target·503/400 메시지. 키워드 페이지의 "준비 중" 케이스는 실데이터 렌더 검증으로 교체
+- [x] (Web) 관심 뉴스·채용 탭 숨김 — web-v1
   - 세 섹션(tech·invest·politics)의 탭 배열에서 주석 처리. 라우트·페이지는 남겼다 — 되살릴 때 주석 한 줄만 풀면 되고, URL 직접 접근은 그대로 동작한다
   - 실제로 노출되던 건 tech뿐이지만(invest·politics는 layout이 ComingSoon으로 가로챈다) 세 섹션이 같은 형태라 함께 처리했다
 
