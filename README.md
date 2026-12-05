@@ -65,7 +65,6 @@ Overview
     - Cron Batch 실행
 - `yologram-admin-web`: React + TypeScript 기반 ([기술 스택](yologram-admin-web/README.md))
     - 어드민 웹
-- `terraform`: yologram infra ([기술 스택](terraform/README.md))
 
 ## CI/CD
 

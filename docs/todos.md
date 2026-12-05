@@ -192,7 +192,7 @@
   - [ ] RDS publicly_accessible=true 재검토 — SG가 VPC CIDR만 허용해 실제 도달은 막혀 있으나(3306 외부 접속 불가 실측), SG 규칙 실수 하나로 노출되는 구조. 프라이빗 서브넷 이전은 로컬 접근 방식 변경이 필요해 함께 판단
   - [ ] GitHub Actions 배포 유저: AmazonS3FullAccess → 버킷 2개(yologram-web-v1·yologram-admin-web) 한정 인라인 정책. 정적 액세스 키를 GitHub OIDC 페더레이션으로 전환하면 키 자체가 없어진다
   - 제외 판단: OpenSearch 접근 정책(es:*·Principal root)은 도메인 미생성 + self-host 전환 대상이라 해당 없음. n8n user_data의 docker-compose latest 미고정은 n8n 제거 예정이라 해당 없음
-  - storage_encrypted=false는 크로스 계정 스냅샷 이전을 고려한 기존 결정(terraform/AGENTS.md) — 변경 대상 아님
+  - storage_encrypted=false는 크로스 계정 스냅샷 이전을 고려한 기존 결정(yologger-terraform 레포 AGENTS.md) — 변경 대상 아님
   - 향후 선택지: Grafana Alloy + spanmetrics로 trace에서 request 메트릭 추출, access log 보강
 
 
