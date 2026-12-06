@@ -2,12 +2,12 @@
 
 ## 프로젝트 구조
 
-- 루트 레포(yologram)는 README(아키텍처)·docs/·AGENTS.md(+CLAUDE.md 포인터)만 관리. 각 프로젝트는 별도 레포를 git submodule로 참조 (2026-12 모노레포에서 분리, 커밋 이력은 git filter-repo로 보존)
+- 루트 레포(yologram)는 README(아키텍처)·docs/·AGENTS.md(+CLAUDE.md 포인터)만 관리. 각 프로젝트는 별도 레포 (2026-12 모노레포에서 분리, 커밋 이력은 git filter-repo로 보존). 로컬에서는 루트 아래에 각 레포를 clone해 두고 루트 .gitignore로 제외
 - yologram-api/: Spring Boot MVC (Kotlin) — github.com/yologger/yologram-api
 - yologram-web/: React — github.com/yologger/yologram-web
 - yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비 — github.com/yologger/yologram-worker
 - yologram-admin-web/: 어드민 웹 (React, web과 동일 스택) — github.com/yologger/yologram-admin-web
-- 프로젝트 코드 변경은 해당 submodule 레포에서 커밋·push하고, 루트는 필요 시 submodule 포인터만 갱신
+- 프로젝트 코드 변경은 해당 프로젝트 레포에서 커밋·push한다 (루트는 프로젝트 코드를 추적하지 않음)
 
 ## 인프라
 

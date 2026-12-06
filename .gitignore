@@ -2,3 +2,9 @@
 .claude/*
 !.claude/skills/
 
+
+# 프로젝트 레포 (각각 별도 clone, 루트에서는 추적하지 않음)
+/yologram-api/
+/yologram-web/
+/yologram-worker/
+/yologram-admin-web/
