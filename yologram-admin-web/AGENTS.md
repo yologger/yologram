@@ -15,7 +15,7 @@ React 기반 어드민 웹. 유저/카테고리/게시글/뉴스 관리 기능�
 - src/hooks/useIsMobile.ts: 모바일 판별 훅
 - src/lib/api.ts: axios 인스턴스 + Bearer 인터셉터 (401 전역 인증 초기화 — /ums/admin/auth/ 경로 제외)
 - src/stores/auth.ts: authAtom(jotai atomWithStorage — uid/email/name/accessToken)
-- src/apis/auth.ts: login/validateToken/logout/createAdminUser (api-v1 /ums/admin/*)
+- src/apis/auth.ts: login/validateToken/logout/createAdminUser (api /ums/admin/*)
 - src/components/auth/: AuthGate(시작 시 저장 토큰 검증), RequireAuth(미인증 /login 리다이렉트)
 - src/pages/auth/LoginPage.tsx: 로그인 (어드민은 회원가입·비밀번호찾기 없음)
 - src/pages/ums/AdminUsersPage.tsx + apis/adminUsers.ts: 어드민 관리 — 목록 Table(서버사이드 페이지네이션·역할 Tag(OWNER gold)·이메일 옆 '나' Tag·본인/OWNER 삭제 비활성·상태는 OWNER에게 Switch 토글(ADMIN에겐 읽기 전용 Tag))·추가 Modal·삭제 confirm
@@ -31,7 +31,7 @@ React 기반 어드민 웹. 유저/카테고리/게시글/뉴스 관리 기능�
 - 페이지별 디렉토리로 관리 (pages/users/, pages/posts/ 등 — 기능 구현 시 생성)
 - CSS 파일은 해당 컴포넌트와 같은 디렉토리에 .module.css로 배치
 - 글로벌 스타일만 styles/ 디렉토리에 분리
-- API는 api-v1(Spring)을 호출 (VITE_APP_API_URL)
+- API는 api(Spring)을 호출 (VITE_APP_API_URL)
 
 ## 라우팅
 
@@ -43,7 +43,7 @@ React 기반 어드민 웹. 유저/카테고리/게시글/뉴스 관리 기능�
 
 ## 인증
 
-- 어드민 전용 JWT (api-v1 /ums/admin/auth/login·validate-token·logout — 유저 토큰과 분리)
+- 어드민 전용 JWT (api /ums/admin/auth/login·validate-token·logout — 유저 토큰과 분리)
 - authAtom(localStorage) + AuthGate(앱 시작 시 validate-token 검증) + RequireAuth(전 메뉴 인증 필수) — web 미러
 - 로그아웃은 AdminLayout(사이드바 하단/Drawer footer)에서 modal.confirm 후 API 호출, 성공/실패 무관 토큰 폐기
 

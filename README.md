@@ -19,19 +19,19 @@ flowchart LR
         CloudFront --> S3["yologram-web</br> (S3)"]
         CloudFrontAdmin --> S3Admin["yologram-admin-web</br> (S3)"]
         APIGW["API Gateway"]
-        APIGW -- "/api/v1/*" --> ECS_API_V1["yologram-api-v1:5000</br> (ECS Fargate)"]
+        APIGW -- "/api/v1/*" --> ECS_API["yologram-api:5000</br> (ECS Fargate)"]
 
-        ECS_API_V1 --> RDS[(RDS MySQL)]
-        ECS_API_V1 --> VALKEY["ElastiCache</br> (Redis)"]
+        ECS_API --> RDS[(RDS MySQL)]
+        ECS_API --> VALKEY["ElastiCache</br> (Redis)"]
 
-        ECS_API_V1 -- "publish" --> MQ[["SQS/Kinesis"]]
+        ECS_API -- "publish" --> MQ[["SQS/Kinesis"]]
 
         ECS_WORKER["yologram-worker<br/> (ECS Fargate)"]
         MQ -. "consume" .-> ECS_WORKER
 
         OPENSEARCH[("OpenSearch</br> (Lightsail)")]
         ECS_WORKER -- "index" --> OPENSEARCH
-        ECS_API_V1 -- "search" --> OPENSEARCH
+        ECS_API -- "search" --> OPENSEARCH
     end
 ```
 
@@ -45,7 +45,7 @@ Overview
 3. Elasticache(Valkey)에서 캐싱
 
 ## 프로젝트 & 기술 스택
-- `yologram-api-v1`: Spring Boot MVC + Kotlin ([기술 스택](yologram-api-v1/README.md))
+- `yologram-api`: Spring Boot MVC + Kotlin ([기술 스택](yologram-api/README.md))
 - `yologram-web`: React + TypeScript ([기술 스택](yologram-web/README.md))
 - `yologram-worker`: Spring Boot + Kotlin ([기술 스택](yologram-worker/README.md))
     - SQS 비동기 처리

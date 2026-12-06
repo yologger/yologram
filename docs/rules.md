@@ -8,22 +8,22 @@
 
 ### 클라이언트 IP
 
-- 원 클라이언트 IP는 X-Client-Ip 헤더에서 읽는다(ClientIpResolver) — API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고, X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐이라 통합에서 `overwrite:header.X-Client-Ip`로 주입한다(yologram-infra api-v1 integration)
+- 원 클라이언트 IP는 X-Client-Ip 헤더에서 읽는다(ClientIpResolver) — API Gateway HTTP API + private integration(VPC Link)은 백엔드 remoteAddr이 게이트웨이 ENI 주소이고, X-Forwarded-For는 파라미터 매핑 예약 헤더라 채울 수 없다. 원 IP 경로는 $context.identity.sourceIp뿐이라 통합에서 `overwrite:header.X-Client-Ip`로 주입한다(yologram-infra api integration)
 - overwrite여야 한다 — append면 클라이언트가 보낸 위조값이 앞에 남아 첫 값을 읽는 로직이 속는다. IP를 카운트 dedup 키로 쓰는 한 이건 조회수 조작 경로다
 - 해석 순서는 X-Client-Ip → X-Forwarded-For 첫 값 → remoteAddr — XFF 폴백은 CloudFront·ALB 경로용으로 남긴다
 
 ### DB DDL 정책
-- hbm2ddl: local=update(개발 편의 자동 반영), prod=validate(검증만) — prod 테이블 생성·변경은 사용자가 수동 DDL로 직접 수행 (api-v1·worker 공통)
+- hbm2ddl: local=update(개발 편의 자동 반영), prod=validate(검증만) — prod 테이블 생성·변경은 사용자가 수동 DDL로 직접 수행 (api·worker 공통)
 - 신규 엔티티 추가 시: Testcontainers 테스트(create-drop) 로그에서 Hibernate 생성 DDL을 확인해 그대로 prod에 수동 실행 후 배포 (테스트 리포트 XML system-out에 create 문 포함)
 - 함정: Hibernate 6.2+는 @Enumerated(STRING)을 MySQL 네이티브 ENUM 컬럼으로 생성(@Column length 무시) — 수동 DDL을 varchar로 만들면 validate 불일치 위험. Hibernate 생성문 기준으로 작성
 
-### QueryDSL 사용 기준 (api-v1)
+### QueryDSL 사용 기준 (api)
 - 단순 단건·고정 조건(findBy/existsBy)·기본 CRUD → Spring Data JpaRepository로 충분
 - 다음 중 하나라도 해당하면 QueryDSL custom repository: ①동적 조건 ②다중 조인(2개+ 엔티티) ③projection(필요 컬럼만 DTO) ④조건부 정렬/cursor·offset 페이지네이션 ⑤벌크 update·delete
 - yologram 예: "내 글 목록"(section·작성자 필터 + 카테고리 조인 + 페이지네이션) = pms + QueryDSL / 공개 섹션 피드·키워드 검색 = search
 - 구현 메모: PostRepositoryImpl.findPostsBySection이 첫 QueryDSL 사용처 — 동적 조건(categoryId/cursor) + EXISTS 서브쿼리 + keyset
 - 함정: enum을 담는 패키지명에 `enum`(Java 예약어) 금지. QueryDSL APT가 `import ...enum.Xxx`를 생성 못 해 해당 enum 필드가 Q클래스에서 통째 누락됨(다른 타입 필드는 정상). cms.enum → cms.enums로 해결. ums.enum도 동일 잠재 이슈(현재 QueryDSL 미사용이라 보류)
-- 함정: 게시글 수정 시 카테고리 매핑 교체(전체 삭제 후 재삽입)는 JPA(api-v1)에서 derived `deleteByPostId`를 쓰면 flush 순서상 insert가 delete보다 먼저 나가 uk_post_category(post_id, category_id) 충돌(1062). `@Modifying` 벌크 delete로 즉시 삭제 후 재삽입할 것. delete+insert는 같은 트랜잭션이라 중간 상태 노출·부분 실패 없음
+- 함정: 게시글 수정 시 카테고리 매핑 교체(전체 삭제 후 재삽입)는 JPA(api)에서 derived `deleteByPostId`를 쓰면 flush 순서상 insert가 delete보다 먼저 나가 uk_post_category(post_id, category_id) 충돌(1062). `@Modifying` 벌크 delete로 즉시 삭제 후 재삽입할 것. delete+insert는 같은 트랜잭션이라 중간 상태 노출·부분 실패 없음
 
 ### MSA 
 -  지금은 모놀리틱이나 추후 MSA로 전환 예정이라, 가능하면 아래 내용을 참고하여 MSA 전환이 쉬운 구조로 구현
@@ -50,7 +50,7 @@
 - 조회 이벤트는 섹션별로 스트림을 나누지 않는다 — 스트림 하나 + 페이로드 section 필드로 분기(과금 단위가 샤드라 스트림 분리는 비용 배수). 스트림을 나눌 근거는 샤드 한계 초과·보관/보안 경계 상이·head-of-line 차단뿐
 - 설정 경로는 발행·구독 대칭 — 발행 yologram.events.publish.{이벤트}.{enabled,stream} / 구독 yologram.events.subscribe.{이벤트}.enabled. 둘 다 enabled 기본값 false(로컬·테스트가 prod 스트림·체크포인트를 건드리지 않게)이고 prod 프로파일에서만 켠다
 - enabled=true인데 대상(stream)이 비면 warn 로그를 남긴다 — 조용히 스킵하면 발행이 0건인 이유를 알 수 없다
-- 발행·구독 코드는 domain/{도메인}/{섹션}/{publisher|subscriber}/{수단} — 수단은 event(스트림·Kinesis) / message(SQS). 의미(도메인 이벤트 vs 명령)가 아니라 전송 수단 기준이다. 이벤트 계약 클래스도 같은 자리에 둔다(api-v1 publisher/event/PostViewEvent, worker subscriber/event/PostViewEvent — 문자열 계약이라 한쪽 변경 시 양쪽 동시 수정). SDK 클라이언트 빈·프로퍼티 클래스는 config/에 남긴다(SesConfig·RedisConfig와 같은 층)
+- 발행·구독 코드는 domain/{도메인}/{섹션}/{publisher|subscriber}/{수단} — 수단은 event(스트림·Kinesis) / message(SQS). 의미(도메인 이벤트 vs 명령)가 아니라 전송 수단 기준이다. 이벤트 계약 클래스도 같은 자리에 둔다(api publisher/event/PostViewEvent, worker subscriber/event/PostViewEvent — 문자열 계약이라 한쪽 변경 시 양쪽 동시 수정). SDK 클라이언트 빈·프로퍼티 클래스는 config/에 남긴다(SesConfig·RedisConfig와 같은 층)
 - 발행은 실패를 삼킨다(사용자 응답이 스트림 장애로 깨지지 않게) — 대신 소비 쪽이 at-least-once를 전제로 멱등해야 한다. 멱등 키는 발생 시각(occurredAt) 기준으로 만들 것(처리 시각 기준이면 재처리 때 키가 달라져 멱등이 깨진다)
 - 수동 체크포인트는 반드시 DB 커밋 이후 — 먼저 찍으면 유실, 나중이면 중복이고 중복은 uk가 흡수한다
 - 포이즌 레코드(깨진 JSON·미지원 eventType/section)는 예외를 올리지 않고 스킵+warn — 예외를 올리면 그 배치가 체크포인트되지 못해 영구 재처리로 소비가 멈춘다
@@ -60,7 +60,7 @@
 
 ### 타임존
 
-- 모든 서비스는 기본 타임존을 Asia/Seoul로 고정한다 — JVM은 진입점에서 TimeZone.setDefault, Python은 컨테이너 ENV TZ. 하나라도 빠지면 그 서비스만 UTC 벽시계로 시각을 만들어 같은 레코드가 서비스마다 다르게 보인다(api-v1 누락으로 createdAt이 9시간 어긋난 선례)
+- 모든 서비스는 기본 타임존을 Asia/Seoul로 고정한다 — JVM은 진입점에서 TimeZone.setDefault, Python은 컨테이너 ENV TZ. 하나라도 빠지면 그 서비스만 UTC 벽시계로 시각을 만들어 같은 레코드가 서비스마다 다르게 보인다(api 누락으로 createdAt이 9시간 어긋난 선례)
 - UTC 저장 후 표시 시점 변환이 아니라 KST 통일이다(번장 전 서비스 방식) — 국내 서비스라 UTC를 경유할 이유가 없고, 변환 지점이 없으면 변환 실수도 없다
 - hibernate.jdbc.time_zone·JDBC serverTimezone만 맞춰도 되는 문제가 아니다. LocalDateTime.now()와 Timestamp.toLocalDateTime()이 JVM 기본 TZ를 쓰기 때문에 JVM TZ 자체를 고정해야 한다
 - 새 서비스·새 컨테이너를 추가할 때 이 설정을 함께 넣을 것
@@ -75,7 +75,7 @@
 - SQS 소비는 수동 ack(MANUAL) — 색인이 끝난 뒤에만 삭제한다. 먼저 지우면 실패한 범위가 영영 색인되지 않는다. 실패 시 ack하지 않아 가시성 타임아웃 후 재전달되고 3회 실패면 DLQ로 간다
 - 다시 시도해도 결과가 같은 메시지(깨진 JSON·미지원 target·유효하지 않은 범위)는 ack해서 버린다 — DLQ 왕복은 낭비다. 반대로 일시적 실패(OpenSearch 다운·bulk 거부)는 반드시 ack하지 않는다
 - 범위 필드(from·to)는 원시 타입이라 필드가 빠져도 파싱이 통과하고 0이 들어온다 — 소비 쪽에서 범위를 검증할 것(검증 없으면 잘못된 메시지가 index(0,0)으로 조용히 성공한다)
-- 메시지 계약 클래스는 미지의 필드를 무시한다(@JsonIgnoreProperties) — 발행 쪽을 먼저 배포해도 소비가 깨지지 않게. api-v1·worker 양쪽에 같은 클래스를 두는 문자열 계약이라 필드명 변경은 양쪽 동시 수정
+- 메시지 계약 클래스는 미지의 필드를 무시한다(@JsonIgnoreProperties) — 발행 쪽을 먼저 배포해도 소비가 깨지지 않게. api·worker 양쪽에 같은 클래스를 두는 문자열 계약이라 필드명 변경은 양쪽 동시 수정
 - 문서 id는 원본 id를 그대로 쓴다 — at-least-once 재전달·중복 발행이 덮어쓰기가 되어 무해해진다(멱등)
 - 인덱스는 버전 인덱스 + alias로 운용한다: tech-post-index-v1(실제) / tech-post-index(alias). 애플리케이션은 alias만 참조하고, 매핑을 바꿔야 하면 v2를 만들어 재색인한 뒤 alias를 옮긴다(무중단). 인덱스·alias는 워커 기동 시 upsert — 없는 상태로 색인하면 동적 매핑이 걸려 title/content가 nori 없이 잡힌다
 - 한국어 분석은 nori(yologram_korean, decompound_mode=mixed) — 공식 OpenSearch 이미지에 미포함이라 컨테이너 기동 시 플러그인을 설치한다. 단일 노드라 number_of_replicas=0(기본 1이면 인덱스가 영구 yellow)
@@ -95,7 +95,7 @@
 - trackTotalHits를 켠다 — 기본값이면 10000건에서 카운트가 고정돼 마지막 페이지가 틀어진다
 - 텍스트 필드는 nori(형태소) + standard(단어 통째) 두 분석기로 색인하고 검색은 둘 다 본다 — nori는 사전에 없는 외래어를 문맥마다 다르게 쪼갠다(실측: "마이그레이션"이 그레|이 / 마이|그레|이 / 마|이|그레이|션). 조사·어미 처리는 nori가, 외래어·고유명사는 standard가 담당한다
 - multi_match는 operator를 AND로 둔다 — 기본값(OR)이면 nori가 만든 한 글자 토큰("이") 하나에 무관한 글이 대량 매칭된다(실측: "마이그레이션" 56건 → 2건). 조사 포함 검색("검색 기능을")은 AND에서도 그대로 동작한다
-- 검색 비활성(opensearch.main.enabled=false) 환경에서는 503 SEARCH_UNAVAILABLE로 응답한다 — 조건부 빈·조건부 라우터로 경로를 없애면 404가 되어 "없는 경로"로 오해된다. api-v1은 @Lazy 빈 + ObjectProvider로 늦게 만들고 서비스가 판정한다
+- 검색 비활성(opensearch.main.enabled=false) 환경에서는 503 SEARCH_UNAVAILABLE로 응답한다 — 조건부 빈·조건부 라우터로 경로를 없애면 404가 되어 "없는 경로"로 오해된다. api는 @Lazy 빈 + ObjectProvider로 늦게 만들고 서비스가 판정한다
 - 애플리케이션은 alias만 참조한다(tech-post-index) — 실제 인덱스명(-v1)을 쓰면 v2 재색인 후 alias 이동으로 무중단 전환하는 전략이 깨진다
 
 - 실시간 색인은 배치 끝에 한 번만 한다 — 뉴스 요약처럼 건별 트랜잭션이 도는 배치에서는 건별로 색인하면 bulk 왕복이 건수만큼 늘고 아직 커밋되지 않은 건을 읽을 수 있다. 색인 실패는 삼키고 로그만 남긴다(원본은 DB에 있고 어드민 인덱싱이 보험)
@@ -117,8 +117,8 @@
 
 ### 캐시 (Valkey)
 
-- 키 스킴 {도메인 prefix}:v1:{엔티티}:{식별자} — 정의는 api-v1 infra/cache의 Cache 팩토리(Cache.kt)
-- 뉴스 첫 페이지 키(news:tech:v1:first-page:{categoryId|all}:{size})는 worker TechNewsFirstPageCacheInvalidator의 UNLINK 전수 열거와 문자열 계약 — 키 스킴·size 상한(50) 변경 시 api-v1·worker 2곳 동시 수정
+- 키 스킴 {도메인 prefix}:v1:{엔티티}:{식별자} — 정의는 api infra/cache의 Cache 팩토리(Cache.kt)
+- 뉴스 첫 페이지 키(news:tech:v1:first-page:{categoryId|all}:{size})는 worker TechNewsFirstPageCacheInvalidator의 UNLINK 전수 열거와 문자열 계약 — 키 스킴·size 상한(50) 변경 시 api·worker 2곳 동시 수정
 - 캐시에는 파생 데이터만(원본은 항상 MySQL) — 최악의 불일치는 flush로 복구 가능해야 한다. auth 상태 캐시 금지(INACTIVE 즉시 차단 무력화)
 - 무효화 방식 기준: 키 공간이 열거 가능하면 DEL(UNLINK) 전수 열거 — SCAN 금지(전체 keyspace 순회라 무관한 키 증가에 비용 동반). 열거 불가능하면 버전 키(INCR) 검토
 - 로컬 Redis는 localhost:16379 (brew redis — v1·worker application-local.yaml)

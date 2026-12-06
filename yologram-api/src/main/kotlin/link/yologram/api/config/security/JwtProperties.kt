@@ -1,0 +1,11 @@
+package link.yologram.api.config.security
+
+import org.springframework.boot.context.properties.ConfigurationProperties
+
+@ConfigurationProperties(prefix = "yologram.auth.jwt")
+data class JwtProperties(
+    val secret: String,
+    val expire: Long,
+    val issuer: String,
+    val audience: String,
+)

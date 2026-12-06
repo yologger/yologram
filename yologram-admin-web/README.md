@@ -25,7 +25,7 @@ yologram 어드민 웹. 유저/게시글/뉴스/카테고리 관리 기능을 �
 - Jotai (상태 관리), axios + TanStack Query (API 통신)
 - Vitest + Testing Library + MSW (테스트), ESLint + Prettier
 - Yarn Berry (non-zero-install), Node 24
-- API 대상: api-v1 (Spring)
+- API 대상: api (Spring)
 
 ## 주요 기능
 
@@ -46,7 +46,7 @@ yologram 어드민 웹. 유저/게시글/뉴스/카테고리 관리 기능을 �
 
 ```bash
 yarn install
-yarn start:dev    # http://localhost:3003 (로컬 api-v1: http://localhost:5001)
+yarn start:dev    # http://localhost:3003 (로컬 api: http://localhost:5001)
 ```
 
 ## 빌드

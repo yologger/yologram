@@ -3,7 +3,7 @@
 ## 프로젝트 구조
 
 - 모노레포 구성
-- yologram-api-v1/: Spring Boot MVC (Kotlin)
+- yologram-api/: Spring Boot MVC (Kotlin)
 - yologram-web/: React
 - yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비
 - yologram-admin-web/: 어드민 웹 (React, web과 동일 스택)
@@ -12,16 +12,16 @@
 ## 인프라
 
 - IaC: Terraform — 별도 레포 yologger-terraform (yologram-infra → 2026-08 이 레포 terraform/로 이관 → 2026-12 다시 분리. 이전 커밋 이력은 이 레포에 남아 있다)
-- ECS Fargate: api-v1(5000)
-- API Gateway: api.yologram.link → /api/v1/{proxy+}는 api-v1
+- ECS Fargate: api(5000)
+- API Gateway: api.yologram.link → /api/v1/{proxy+}는 api
 - web: S3 + CloudFront (web.yologram.link)
 - admin-web: S3 + CloudFront (admin.yologram.link)
-- 검색: OpenSearch 셀프호스팅 (Lightsail, opensearch.yologram.link) — 게시글 인덱싱까지 구현(api-v1이 SQS 발행, worker가 색인), 검색 API는 예정
+- 검색: OpenSearch 셀프호스팅 (Lightsail, opensearch.yologram.link) — 게시글 인덱싱까지 구현(api가 SQS 발행, worker가 색인), 검색 API는 예정
 
 ## CI/CD
 
 - GitHub Actions 사용
-- yologram-api-v1/ 변경 시 yologram-api-v1 workflow 트리거
+- yologram-api/ 변경 시 yologram-api workflow 트리거
 - yologram-web/ 변경 시 yologram-web workflow 트리거
 - yologram-worker/ 변경 시 yologram-worker workflow 트리거
 - yologram-admin-web/ 변경 시 yologram-admin-web workflow 트리거
@@ -30,7 +30,7 @@
 ## 커밋 메시지 컨벤션
 
 - 형식: [프로젝트명] 타입: 설명
-- 예시: [yologram-api-v1] feat: actuator 의존성 추가
+- 예시: [yologram-api] feat: actuator 의존성 추가
 - 여러 프로젝트에 걸친 변경: [all] chore: 프로젝트 구조 변경
 
 ## 작업 규칙
@@ -47,4 +47,4 @@
 - 신규 API 추가 시 Swagger 문서화 필수
 - 작업 전 루트 docs/ (todos.md=할 일, done.md=구현 기능·설계 근거, rules.md=제약·참고사항)를 참고할 것
 - observability는 OpenTelemetry 기준으로 구성하고, 가능하면 기존 서비스와 동일하게 Grafana Cloud OTLP direct push 패턴을 우선 검토할 것
-- 기능 구현·수정 후 curl로 API를 직접 호출해 검증한다. 이때 상태코드만 축약하지 말고 실제 응답 본문(JSON, 204는 상태 라인)을 항상 함께 보여준다. 데이터 변경 검증은 삭제/수정 전후 조회 결과까지 보여 실제 반영을 확인한다. 로컬 서버(api-v1:5001) 실행·재기동은 사용자가 수행하므로, curl 전 서버가 떠 있는지 확인하고 안 떠 있으면 사용자에게 재기동을 요청한다. 조회(GET)는 자유 호출하되 데이터를 바꾸는 요청(작성/수정/삭제 POST·PATCH·DELETE)은 공유 RDS 변경이므로 사용자 승인 후 실행
+- 기능 구현·수정 후 curl로 API를 직접 호출해 검증한다. 이때 상태코드만 축약하지 말고 실제 응답 본문(JSON, 204는 상태 라인)을 항상 함께 보여준다. 데이터 변경 검증은 삭제/수정 전후 조회 결과까지 보여 실제 반영을 확인한다. 로컬 서버(api:5001) 실행·재기동은 사용자가 수행하므로, curl 전 서버가 떠 있는지 확인하고 안 떠 있으면 사용자에게 재기동을 요청한다. 조회(GET)는 자유 호출하되 데이터를 바꾸는 요청(작성/수정/삭제 POST·PATCH·DELETE)은 공유 RDS 변경이므로 사용자 승인 후 실행
