@@ -1,0 +1,12 @@
+[submodule "yologram-api"]
+	path = yologram-api
+	url = https://github.com/yologger/yologram-api.git
+[submodule "yologram-web"]
+	path = yologram-web
+	url = https://github.com/yologger/yologram-web.git
+[submodule "yologram-worker"]
+	path = yologram-worker
+	url = https://github.com/yologger/yologram-worker.git
+[submodule "yologram-admin-web"]
+	path = yologram-admin-web
+	url = https://github.com/yologger/yologram-admin-web.git

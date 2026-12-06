@@ -1,6 +1,6 @@
 # yologram
 
-모노레포 기반 프로젝트
+yologram 포트폴리오 루트 레포 — 아키텍처·문서를 관리하고, 각 프로젝트는 별도 레포를 git submodule로 참조
 
 - [https://web.yologram.link/](https://web.yologram.link/): React.js + Spring Boot MVC
 - 테스트 계정: `tester0@yologram.link` / `tester0@`
@@ -45,20 +45,37 @@ Overview
 3. Elasticache(Valkey)에서 캐싱
 
 ## 프로젝트 & 기술 스택
-- `yologram-api`: Spring Boot MVC + Kotlin ([기술 스택](yologram-api/README.md))
-- `yologram-web`: React + TypeScript ([기술 스택](yologram-web/README.md))
-- `yologram-worker`: Spring Boot + Kotlin ([기술 스택](yologram-worker/README.md))
+- [`yologram-api`](https://github.com/yologger/yologram-api): Spring Boot MVC + Kotlin ([기술 스택](https://github.com/yologger/yologram-api#readme))
+- [`yologram-web`](https://github.com/yologger/yologram-web): React + TypeScript ([기술 스택](https://github.com/yologger/yologram-web#readme))
+- [`yologram-worker`](https://github.com/yologger/yologram-worker): Spring Boot + Kotlin ([기술 스택](https://github.com/yologger/yologram-worker#readme))
     - SQS 비동기 처리
     - Kinesis stream 처리
     - Cron Batch 실행
-- `yologram-admin-web`: React + TypeScript 기반 ([기술 스택](yologram-admin-web/README.md))
+- [`yologram-admin-web`](https://github.com/yologger/yologram-admin-web): React + TypeScript 기반 ([기술 스택](https://github.com/yologger/yologram-admin-web#readme))
     - 어드민 웹
 
 ## CI/CD
 
-- GitHub Actions (디렉토리별 독립 트리거)
+- GitHub Actions (레포별 독립 워크플로)
 - ECR push 시 이미지 태그: {branch}-{commit SHA 8자리}
-- 배포 결과 Discord 웹훅 알림
+- 배포 결과 Discord 봇 알림
+
+## 레포 구성
+
+| 레포 | 설명 |
+|---|---|
+| [yologram](https://github.com/yologger/yologram) | 루트 — 아키텍처·docs (각 프로젝트를 submodule로 참조) |
+| [yologram-api](https://github.com/yologger/yologram-api) | API 서버 |
+| [yologram-web](https://github.com/yologger/yologram-web) | 웹 |
+| [yologram-worker](https://github.com/yologger/yologram-worker) | 비동기 워커 |
+| [yologram-admin-web](https://github.com/yologger/yologram-admin-web) | 어드민 웹 |
+| [yologger-terraform](https://github.com/yologger/yologger-terraform) | 인프라(Terraform) |
+
+```bash
+git clone --recurse-submodules https://github.com/yologger/yologram.git
+# 이미 clone 했다면
+git submodule update --init
+```
 
 ## Todos
 

@@ -2,12 +2,12 @@
 
 ## 프로젝트 구조
 
-- 모노레포 구성
-- yologram-api/: Spring Boot MVC (Kotlin)
-- yologram-web/: React
-- yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비
-- yologram-admin-web/: 어드민 웹 (React, web과 동일 스택)
-- .github/workflows/: GitHub Actions
+- 루트 레포(yologram)는 README(아키텍처)·docs/·AGENTS.md만 관리. 각 프로젝트는 별도 레포를 git submodule로 참조 (2026-12 모노레포에서 분리, 커밋 이력은 git filter-repo로 보존)
+- yologram-api/: Spring Boot MVC (Kotlin) — github.com/yologger/yologram-api
+- yologram-web/: React — github.com/yologger/yologram-web
+- yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비 — github.com/yologger/yologram-worker
+- yologram-admin-web/: 어드민 웹 (React, web과 동일 스택) — github.com/yologger/yologram-admin-web
+- 프로젝트 코드 변경은 해당 submodule 레포에서 커밋·push하고, 루트는 필요 시 submodule 포인터만 갱신
 
 ## 인프라
 
@@ -20,18 +20,16 @@
 
 ## CI/CD
 
-- GitHub Actions 사용
-- yologram-api/ 변경 시 yologram-api workflow 트리거
-- yologram-web/ 변경 시 yologram-web workflow 트리거
-- yologram-worker/ 변경 시 yologram-worker workflow 트리거
-- yologram-admin-web/ 변경 시 yologram-admin-web workflow 트리거
+- GitHub Actions 사용 — 워크플로는 각 프로젝트 레포의 .github/workflows/에 있다 (루트 레포에는 없음)
+- 각 레포 master push 시 배포 (.md만 변경 시 제외)
 - ECR push 시 이미지 태그: {branch}-{commit SHA 8자리}
+- 배포 결과 Discord 봇 알림 (레포별 Secrets: DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID)
 
 ## 커밋 메시지 컨벤션
 
 - 형식: [프로젝트명] 타입: 설명
 - 예시: [yologram-api] feat: actuator 의존성 추가
-- 여러 프로젝트에 걸친 변경: [all] chore: 프로젝트 구조 변경
+- 루트 레포 변경: [all] chore: 프로젝트 구조 변경
 
 ## 작업 규칙
 

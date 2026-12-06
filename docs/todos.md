@@ -7,9 +7,9 @@
 
 ## Todos. 
 - [ ] (Repo) 모노레포 → 프로젝트별 레포 분리 + 루트 레포는 submodule로 참조 — 커밋 섞임 해소, 포트폴리오는 루트(yologram)에서 각 레포로 이동
-  - [ ] 레포 생성: yologram-api·web·worker·admin-web — git filter-repo --subdirectory-filter로 프로젝트별 커밋 이력 보존
-  - [ ] CI 이전: .github/workflows를 각 레포로 옮기고 경로 필터 제거, GitHub Secrets(배포 AWS 키·Discord 웹훅) 레포별(또는 조직) 등록
-  - [ ] 루트 yologram: 프로젝트 디렉토리 제거 후 git submodule add — README(아키텍처)·docs/·AGENTS.md만 유지
+  - [x] 레포 생성: yologram-api·web·worker·admin-web — git filter-repo로 프로젝트별 커밋 이력 보존(이전 경로 포함)
+  - [x] CI 이전: .github/workflows를 각 레포로 옮기고 경로 필터 제거, Secrets(AWS 키·Discord 봇 토큰·채널 ID) 레포별 등록, 알림 웹훅 → 봇 전환
+  - [x] 루트 yologram: 프로젝트 디렉토리 제거 후 git submodule add — README(아키텍처)·docs/·AGENTS.md만 유지
   - [ ] 문서 정리: 각 프로젝트 AGENTS.md의 루트 docs 참조 경로·CI/CD 섹션 수정
   - [ ] 배포 검증: 레포별 CI 성공·ECS 롤아웃 확인
 - [x] (Count/Comment) 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api·web 완료, done.md)

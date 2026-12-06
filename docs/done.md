@@ -5,6 +5,7 @@
 > api-v2(FastAPI)·web-v2(Next.js)는 2026-12 제거 — 그 이전 미러링 기록은 git 이력 참조.
 > 2026-12 web-v1 → web 이름 변경(디렉토리 yologram-web, 도메인 web.yologram.link) — 아래 기록의 web-v1은 현재 web.
 > 2026-12 api-v1 → api 이름 변경(디렉토리·ECR·ECS·SSM 경로 yologram-api, 패키지 link.yologram.api). 엔드포인트 /api/v1은 유지 — 아래 기록의 api-v1은 현재 api.
+> 2026-12 모노레포 → 프로젝트별 레포 분리(루트는 submodule 참조, CI는 각 레포로 이전·Discord 봇 알림) — 아래 기록의 경로 yologram-*/는 현재 각 레포 루트.
 > docs/는 메인(루트) 에이전트만 갱신. 서브에이전트는 read-only(참고만).
 
 ---
