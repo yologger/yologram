@@ -1,4 +1,4 @@
-# yologram-web-v1
+# yologram-web
 
 React 기반 하이브리드 웹 애플리케이션. 투자/정치/기술 서비스를 반응형으로 제공.
 
@@ -14,7 +14,7 @@ React 기반 하이브리드 웹 애플리케이션. 투자/정치/기술 서비
 
 ## 데모
 
-- [https://web.v1.yologram.link/](https://web.v1.yologram.link/): React.js + Spring Boot MVC
+- [https://web.yologram.link/](https://web.yologram.link/): React.js + Spring Boot MVC
 - 테스트 계정: `tester0@yologram.link` / `tester0@`
 
 ## 실행

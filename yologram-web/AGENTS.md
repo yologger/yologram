@@ -1,4 +1,4 @@
-# yologram-web-v1 프로젝트 지침
+# yologram-web 프로젝트 지침
 
 ## 프로젝트 개요
 

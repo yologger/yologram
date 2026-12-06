@@ -3,6 +3,7 @@
 > 전 프로젝트(api-v1/web-v1/admin-web/worker)의 구현 기능과 설계 근거를 한 곳에서 관리. 앞으로 할 일은 todos.md.
 > 백엔드는 api-v1(Spring Boot/Kotlin)·worker(Spring Boot/Kotlin), 프론트는 web-v1(React)·admin-web(React).
 > api-v2(FastAPI)·web-v2(Next.js)는 2026-12 제거 — 그 이전 미러링 기록은 git 이력 참조.
+> 2026-12 web-v1 → web 이름 변경(디렉토리 yologram-web, 도메인 web.yologram.link) — 아래 기록의 web-v1은 현재 web.
 > docs/는 메인(루트) 에이전트만 갱신. 서브에이전트는 read-only(참고만).
 
 ---

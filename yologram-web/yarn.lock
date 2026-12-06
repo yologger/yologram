@@ -5444,9 +5444,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yologram-web-v1@workspace:.":
+"yologram-web@workspace:.":
   version: 0.0.0-use.local
-  resolution: "yologram-web-v1@workspace:."
+  resolution: "yologram-web@workspace:."
   dependencies:
     "@ant-design/icons": "npm:^6.2.5"
     "@tanstack/react-query": "npm:^5.101.0"

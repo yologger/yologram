@@ -2,7 +2,7 @@
 
 모노레포 기반 프로젝트
 
-- [https://web.v1.yologram.link/](https://web.v1.yologram.link/): React.js + Spring Boot MVC
+- [https://web.yologram.link/](https://web.yologram.link/): React.js + Spring Boot MVC
 - 테스트 계정: `tester0@yologram.link` / `tester0@`
 
 ## 아키텍처 디자인
@@ -11,12 +11,12 @@
 flowchart LR
     Client([Client])
 
-    Client -- "web.v1.yologram.link" --> CloudFront
+    Client -- "web.yologram.link" --> CloudFront
     Client -- "admin.yologram.link" --> CloudFrontAdmin
     Client -- "api.yologram.link" --> APIGW
 
     subgraph AWS
-        CloudFront --> S3["yologram-web-v1</br> (S3)"]
+        CloudFront --> S3["yologram-web</br> (S3)"]
         CloudFrontAdmin --> S3Admin["yologram-admin-web</br> (S3)"]
         APIGW["API Gateway"]
         APIGW -- "/api/v1/*" --> ECS_API_V1["yologram-api-v1:5000</br> (ECS Fargate)"]
@@ -46,7 +46,7 @@ Overview
 
 ## 프로젝트 & 기술 스택
 - `yologram-api-v1`: Spring Boot MVC + Kotlin ([기술 스택](yologram-api-v1/README.md))
-- `yologram-web-v1`: React + TypeScript ([기술 스택](yologram-web-v1/README.md))
+- `yologram-web`: React + TypeScript ([기술 스택](yologram-web/README.md))
 - `yologram-worker`: Spring Boot + Kotlin ([기술 스택](yologram-worker/README.md))
     - SQS 비동기 처리
     - Kinesis stream 처리

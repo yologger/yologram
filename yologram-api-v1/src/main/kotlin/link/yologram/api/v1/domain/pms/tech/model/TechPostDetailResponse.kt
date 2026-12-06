@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 
 /**
  * 카운트는 metrics 객체로 중첩 (레거시 product.metrics 미러, 2026-08-10 계약 전환 —
- * 평면 likeCount/commentCount 제거는 브레이킹이라 web-v1/v2 metrics 참조 전환과 한 트랙 배포).
+ * 평면 likeCount/commentCount 제거는 브레이킹이라 web metrics 참조 전환과 한 트랙 배포).
  * section 필드는 테이블 분리 후에도 호환을 위해 "TECH" 고정으로 유지.
  */
 @Schema(description = "테크 게시글 상세")

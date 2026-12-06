@@ -1,20 +1,20 @@
-name: yologram-web-v1
+name: yologram-web
 
 on:
   workflow_dispatch:
   push:
     branches: [master]
     paths:
-      - 'yologram-web-v1/**'
-      - '!yologram-web-v1/**/*.md'
+      - 'yologram-web/**'
+      - '!yologram-web/**/*.md'
   pull_request:
     branches: [master]
     paths:
-      - 'yologram-web-v1/**'
-      - '!yologram-web-v1/**/*.md'
+      - 'yologram-web/**'
+      - '!yologram-web/**/*.md'
 
 env:
-  S3_BUCKET: yologram-web-v1
+  S3_BUCKET: yologram-web
 
 jobs:
   test:
@@ -30,14 +30,14 @@ jobs:
         with:
           node-version: 24
           cache: yarn
-          cache-dependency-path: yologram-web-v1/yarn.lock
+          cache-dependency-path: yologram-web/yarn.lock
 
       - name: Install dependencies
-        working-directory: yologram-web-v1
+        working-directory: yologram-web
         run: yarn install --immutable
 
       - name: Run tests
-        working-directory: yologram-web-v1
+        working-directory: yologram-web
         run: yarn test
 
   deploy:
@@ -55,14 +55,14 @@ jobs:
         with:
           node-version: 24
           cache: yarn
-          cache-dependency-path: yologram-web-v1/yarn.lock
+          cache-dependency-path: yologram-web/yarn.lock
 
       - name: Install dependencies
-        working-directory: yologram-web-v1
+        working-directory: yologram-web
         run: yarn install --immutable
 
       - name: Build
-        working-directory: yologram-web-v1
+        working-directory: yologram-web
         run: yarn build:prod
 
       - uses: aws-actions/configure-aws-credentials@v4
@@ -72,7 +72,7 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Deploy to S3
-        working-directory: yologram-web-v1
+        working-directory: yologram-web
         run: |
           aws s3 sync build/ s3://${{ env.S3_BUCKET }} --delete --cache-control "max-age=31536000,public"
           aws s3 cp build/index.html s3://${{ env.S3_BUCKET }}/index.html --cache-control "no-cache,no-store,must-revalidate"

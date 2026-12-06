@@ -7,7 +7,7 @@
 
 ## Todos. 
 - [ ] (Repo) 모노레포 → 프로젝트별 레포 분리 + 루트 레포는 submodule로 참조 — 커밋 섞임 해소, 포트폴리오는 루트(yologram)에서 각 레포로 이동
-  - [ ] 레포 생성: yologram-api-v1·web-v1·worker·admin-web — git filter-repo --subdirectory-filter로 프로젝트별 커밋 이력 보존
+  - [ ] 레포 생성: yologram-api-v1·web·worker·admin-web — git filter-repo --subdirectory-filter로 프로젝트별 커밋 이력 보존
   - [ ] CI 이전: .github/workflows를 각 레포로 옮기고 경로 필터 제거, GitHub Secrets(배포 AWS 키·Discord 웹훅) 레포별(또는 조직) 등록
   - [ ] 루트 yologram: 프로젝트 디렉토리 제거 후 git submodule add — README(아키텍처)·docs/·AGENTS.md만 유지
   - [ ] 문서 정리: 각 프로젝트 AGENTS.md의 루트 docs 참조 경로·CI/CD 섹션 수정
@@ -17,13 +17,13 @@
   - [x] 작성/삭제 시 원자 upsert/가드 UPDATE 동기화 (PmsApiClient 경계 경유), 목록·상세 leftJoin+coalesce, web 무효화 2줄
   - [x] 배포 후 차분 보정 1회: INSERT...SELECT COUNT ON DUPLICATE KEY UPDATE 실행 완료 (배포 전 댓글 0건 — 0행 보정, count=actual 정합 검증)
   - [x] 후속 메모 처리: 사장 컬럼 drop은 아래 Like 항목의 잔여 DDL로 통합 (comment_count·like_count 동시 drop)
-- [x] (Count/Like) 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 전환 (api-v1·web-v1 구현 완료, done.md)
+- [x] (Count/Like) 좋아요 — tech_post_like 이력 + tech_post_like_count + metrics 응답 전환 (api-v1·web 구현 완료, done.md)
   - 설계: 이력(tech_post_like — id·post_id·uid·created_at, UNIQUE(post_id,uid))과 1:1 카운트 분리(pms 소유 비정규화 — 무조인 원칙과 양립, 목록 조인 row 뻥튀기 없음). 이력이 진실, 불일치 시 재계산 복구
   - [x] 응답 계약 전환: 목록·상세의 카운트를 metrics 객체로 중첩 — metrics: {commentCount, likeCount, likedByMe} (레거시 product.metrics 미러, likedByMe도 metrics 안 — 사용자 확정). 평면 필드 제거는 브레이킹 → api+web 한 트랙, 배포 창 순단 수용(사용자 확정). viewCount는 조회수 도입 시 필드 추가(무브레이킹)
   - [x] DDL: tech_post_like(uid로 rename 포함) + tech_post_like_count — prod 실행 완료(사용자)
   - [x] 좋아요 API: POST/DELETE /pms/tech/posts/{id}/like (인증 필수, 멱등 no-op 200) — api-v1(INSERT IGNORE+가드 UPDATE)
   - [x] 조회 조인 확장: like_count leftJoin + likedByMe(상세 exists·목록 이력 IN 배치, 선택 인증 — 헤더 없으면 비로그인 false·무효 토큰 401)
-  - [x] web-v1 하트 토글 실연동 (옵티미스틱 업데이트 + 실패 원복, 미인증은 disabled로 통일 — 사용자 확정)
+  - [x] web 하트 토글 실연동 (옵티미스틱 업데이트 + 실패 원복, 미인증은 disabled로 통일 — 사용자 확정)
   - [x] prod 배포·검증 완료: CI 4종 성공·롤아웃 완료, 잔여 데이터 원복 + v1 metrics 계약·값 확인
   - [x] 사장 컬럼 drop DDL: ALTER TABLE tech_post DROP COLUMN like_count, DROP COLUMN comment_count — prod 실행 완료(사용자), 실행 후 v1 API 정상 확인
   - 공통: 1차는 카운트 테이블 동기 갱신, MSA 분리 시 이벤트 기반 이관. 탈퇴·게시글 삭제 시 이력 정리는 worker 청크 삭제 트랙에서(무FK라 고아 무해)
@@ -37,7 +37,7 @@
   - [x] 멱등 설계 확정: view_key UNIQUE(`{postId}:{viewer}:{viewDate}`) — viewer는 u{uid}/i{ip}/unknown, viewDate는 occurredAt 절삭. Kinesis at-least-once 재전달과 새로고침 중복을 uk 하나로 흡수(Redis SETNX 불필요). 체크포인트는 이력·카운트 커밋 이후
   - [x] worker: tech_post_view(이력) + tech_post_view_count(1:1) 적재 — 배치 distinct → 기존 키 제외 → INSERT IGNORE → postId당 카운트 upsert 1회. 30일 보관 정리 배치(청크 삭제, 임계는 UTC)
   - [x] prod 검증 완료: 리스 테이블 자동 생성, 발행→소비→적재→카운트, 실 IP 기록, 같은 글 재조회 멱등(카운트 불변)
-  - [x] tech_post_view_count 조인 확장(metrics.viewCount, api-v1 — 읽기 전용 엔티티) + web-v1 카드·상세 표시(EyeOutlined)
+  - [x] tech_post_view_count 조인 확장(metrics.viewCount, api-v1 — 읽기 전용 엔티티) + web 카드·상세 표시(EyeOutlined)
 - [x] (Infra/Worker) 구 Discord 웹훅 SSM 파라미터 3개 삭제 완료 — prod 알림 정상 확인 후 CLI 삭제(tf 관리 밖이라 state 무관, apply No changes 확인)
   - 프로퍼티 경로 개편(yologram.discord.webhooks.{채널} → yologram.webhooks.discord.{채널}-news): 신규 이름에 값 복사 → tf state rm/import로 관리 이관 → 배포·알림 확인 → 구 이름 삭제. 삭제 전 두 세트 값 해시 비교로 동일성 확인
 - [ ] (Search) OpenSearch 도입 — 인프라는 셀프호스팅으로 구축 완료(2026-08-13), 인덱스·인덱서·검색 API가 잔여
@@ -52,16 +52,16 @@
   - [x] 어드민 인덱싱 페이지 (admin-web) — 전체·범위·단건 3블록 (완료, done.md)
   - [x] 검색 API(api-v1) — 키워드 검색·정렬·offset 페이징 (done.md). 카테고리 필터·집계는 필요 시 추가
   - [ ] ValidationExceptionHandler 로그 레벨 — 400(파라미터 누락·enum 변환 실패)을 ERROR로 남겨 실제 서버 오류를 가린다. WARN이 적절
-  - [x] web-v1 검색 결과 UI — 대상별 탭(커뮤니티·뉴스)·페이지 네비게이션·정렬 전환 (목 데이터, done.md)
-  - [x] web-v1 검색 결과 실데이터 연결 — 커뮤니티 탭 (done.md). 뉴스 탭은 색인 후 연결
+  - [x] web 검색 결과 UI — 대상별 탭(커뮤니티·뉴스)·페이지 네비게이션·정렬 전환 (목 데이터, done.md)
+  - [x] web 검색 결과 실데이터 연결 — 커뮤니티 탭 (done.md). 뉴스 탭은 색인 후 연결
   - [x] 뉴스 인덱싱 (worker) — 요약 직후 색인 + SQS target 분기 (done.md)
   - [x] 뉴스 인덱싱 발행 — api-v1 어드민 API(TECH_NEWS 전체·범위·단건) + admin-web 뉴스 인덱싱 페이지 (done.md)
-  - [x] 뉴스 검색 API·web 연결 — api-v1 /search/tech/news + web-v1 검색 결과 뉴스 탭 (done.md)
+  - [x] 뉴스 검색 API·web 연결 — api-v1 /search/tech/news + web 검색 결과 뉴스 탭 (done.md)
   - [ ] worker 인덱스 자동 생성 alias 충돌 — v2를 만들 때 alias에 isWriteIndex(true)를 붙이는데 기존 버전이 이미 write index라 충돌하고, runCatching이 예외를 삼켜 조용히 실패한다(v1→v2 전환에서 수동으로 넘겼다). 새 버전은 alias 없이 만들고 이동은 운영 절차(_reindex → alias 원자적 이동)로 분리할 것
   - [ ] 검색 정확도 — operator AND라 여러 단어 검색이 엄격하다("검색 기능을" 0건). 문서가 늘면 minimum_should_match나 bool should(nori AND + standard) 조합 재검토
   - [ ] User 인덱싱 (후순위 — 게시글 검색이 끝난 뒤)
   - [ ] 프론트 이관: 공개 다건 탐색 → search (단건·쓰기·내 글은 pms 유지)
-  - [ ] 키워드 검색 실데이터 연동 — web-v1 검색바·/{section}/keywords/{키워드} 페이지(placeholder 구현 완료, done.md)에 결과 목록 연결. 1차 DB LIKE(pms/news q 파라미터) 또는 OpenSearch 도입과 함께 결정
+  - [ ] 키워드 검색 실데이터 연동 — web 검색바·/{section}/keywords/{키워드} 페이지(placeholder 구현 완료, done.md)에 결과 목록 연결. 1차 DB LIKE(pms/news q 파라미터) 또는 OpenSearch 도입과 함께 결정
   - pms vs search 호출 기준: 단건 정확 조회·쓰기·"내 것"(개인화+권한) = pms / 공개 다건 탐색(키워드·카테고리·섹션 목록·필터·정렬·집계) = search
   - CQRS: pms = 쓰기 원본(MySQL, 권한·개인화) / search = 읽기 최적화(OpenSearch). 동기화는 pms 쓰기 → 변경 이벤트(SQS/Kinesis) → indexer가 MySQL 읽어 문서화 → OpenSearch 인덱싱 (최종 일관성)
   - QueryDSL vs search 역할: QueryDSL은 관계형 복잡성(권한 한정 "내 것/정확"), search는 탐색 복잡성(풀텍스트·연관도·패싯, 공개 카탈로그 발견)
@@ -83,7 +83,7 @@
   - 실시간 스트림이 필요해지면 Kinesis/Kafka 재논의 (현재는 SQS로 충분)
   - 기존 Client 인터페이스(CommentApiClient 등) 구현을 이벤트 발행으로 교체하는 지점
 - [ ] (Admin) 어드민 페이지 (yologram-admin-web)
-  - [x] 프로젝트 부트스트랩 — React(web-v1 미러)·S3+CloudFront(admin.yologram.link)·CI (완료, done.md)
+  - [x] 프로젝트 부트스트랩 — React(web 미러)·S3+CloudFront(admin.yologram.link)·CI (완료, done.md)
   - [x] 어드민 인증 — 방식 확정(변경): user와 분리된 admin_user 테이블 + 어드민 전용 JWT(secret·audience 분리). 이메일 인증 없음, 기존 어드민이 신규 어드민 추가(첫 어드민은 DB 수동 seed). News 어드민 API의 선행 작업 (하위 전체 완료)
     - [x] api-v1 — 어드민 생성(POST /ums/admin/admin-users, 어드민 토큰 가드) + 로그인·validate-token·logout(/ums/admin/auth/*) (완료, done.md)
     - [x] Parameter Store에 yologram.auth.admin-jwt.secret 추가 — prod는 infra tf(PLACEHOLDER+ignore_changes) 경유, local은 수동 put-parameter (완료)
@@ -104,29 +104,29 @@
   - [ ] 새 뉴스 유저 알림 — 요약 확정(SUMMARIZED/FAILED) + notified_at IS NULL 기준으로 발송 후 notified_at 기록(정확히 한 번·멱등). tech_news에 notified_at 컬럼 추가. 발송 채널(푸시/인앱)은 그때 결정
   - Discord 수집 알림은 개발자 모니터링용(임시) — 유저 알림 도입 후 yologram.discord.enabled=false로 비활성 또는 제거
   - [x] 공개 뉴스 목록 조회 API (api-v1) + 카테고리 마스터 통합·LLM 분류 (완료, done.md)
-  - [x] web TECH > 뉴스 더미 → 실연동 (web-v1 — 칩·무한스크롤·마크다운 요약, 완료 done.md)
-  - [x] web 표기·라우트는 뉴스 기준 — web-v1 라우트(/tech/news)·컴포넌트·메뉴 라벨(뉴스) (한때 뉴스 표기로 갔다가 2026-07-26 뉴스로 회귀)
+  - [x] web TECH > 뉴스 더미 → 실연동 (web — 칩·무한스크롤·마크다운 요약, 완료 done.md)
+  - [x] web 표기·라우트는 뉴스 기준 — web 라우트(/tech/news)·컴포넌트·메뉴 라벨(뉴스) (한때 뉴스 표기로 갔다가 2026-07-26 뉴스로 회귀)
   - [ ] 어드민 뉴스 수정(요약 교정)/삭제 API + 화면
 - [ ] (Infra) n8n 제거 — Worker가 소스 6개 승계 + 요약 embed 알림까지 완전 대체 완료. n8n 워크플로 비활성화·인스턴스 정리만 남음
 - [ ] (Comment) 댓글
-  - [x] 댓글 작성 — post_comment 테이블(post_id FK 없이 인덱스 + app-level 검증, /comments/posts/{postId}), api-v1, web-v1 (완료, done.md)
-  - [x] 댓글 조회 (최신순/오래된순 정렬, 최신이 위 기본) — sort=latest|oldest 양방향 cursor 무한스크롤(20개/페이지), 더미 → 연동, api-v1 + web-v1 (완료, done.md). cursor 실사용 + offset 학습용 보존
-  - [x] 댓글 수정 — api-v1, web-v1 (본인 댓글 인라인 편집, 완료·done.md)
-  - [x] 내 댓글에 삭제 버튼 + 댓글 삭제 — api-v1, web-v1 (본인 댓글 삭제 버튼·확인 모달, 완료·done.md)
+  - [x] 댓글 작성 — post_comment 테이블(post_id FK 없이 인덱스 + app-level 검증, /comments/posts/{postId}), api-v1, web (완료, done.md)
+  - [x] 댓글 조회 (최신순/오래된순 정렬, 최신이 위 기본) — sort=latest|oldest 양방향 cursor 무한스크롤(20개/페이지), 더미 → 연동, api-v1 + web (완료, done.md). cursor 실사용 + offset 학습용 보존
+  - [x] 댓글 수정 — api-v1, web (본인 댓글 인라인 편집, 완료·done.md)
+  - [x] 내 댓글에 삭제 버튼 + 댓글 삭제 — api-v1, web (본인 댓글 삭제 버튼·확인 모달, 완료·done.md)
   - [x] 게시글 삭제 시 연관 댓글 정리 — api-v1 + web 캐시 제거 (완료, done.md)
   - [ ] 게시글 삭제 시 댓글 정리 비동기 이관 (SQS 워커) — 현재 동기 벌크 delete는 댓글이 극단적으로 많으면 응답 지연·행 잠금·replica 지연 유발. post-deleted 이벤트 발행 → worker가 청크(LIMIT N) 삭제·DLQ 재시도로 이관. CommentApiClient 구현 교체 지점. 회원탈퇴 soft delete의 SQS 워커 인프라와 공유 검토
   - 대댓글 지원 여부는 구현 시 결정
 - [ ] (PMS) 기술/정치/투자 섹션 게시글 분리
   - [x] tech 분리 — 테이블 tech_post/tech_post_category/tech_post_category_mapping/tech_post_comment + api-v1 섹션별 완전 분리 (완료, done.md — 이후 domain/{도메인}/{섹션} 구조로 재배치). invest/politics는 게시판 오픈 시 동일 세트 복제
-  - [x] web-v1 댓글 API 경로 전환 — section 인자 추가로 정식 경로(/comments/{section}/...) 사용, 쿼리키 [comments, section, postId]로 통일 (완료, done.md)
+  - [x] web 댓글 API 경로 전환 — section 인자 추가로 정식 경로(/comments/{section}/...) 사용, 쿼리키 [comments, section, postId]로 통일 (완료, done.md)
   - [x] api-v1 LegacyCommentResource 제거 (완료 — web 신경로 배포 확인 후 즉시 제거, 비공개 서비스라 유예 생략)
   - [x] legacy 테이블 정리 — 델타 마이그레이션 → 배포·검증 → *_legacy rename → DROP까지 완료
 - [ ] (Notification) 웹 알림 — 모바일 앱 푸시(FCM/APNs) 대신 웹 기반 알림 처리 (세부는 진행 시 결정)
 - [ ] (web) invest/politics 피드 연동
-  - [ ] web-v1
+  - [ ] web
 - [ ] (UMS) Refresh Token
   - [ ] api-v1 (발급·POST /ums/auth/refresh 재발급·저장/검증·로그아웃 시 폐기·테스트/Swagger)
-  - [ ] web-v1 (login 시 저장, 401 시 재발급 후 재요청)
+  - [ ] web (login 시 저장, 401 시 재발급 후 재요청)
 - [ ] (UMS/Admin) 회원 관리
   - [ ] api-v1 (GET /ums/admin/users, GET/PATCH/DELETE /{uid}, ADMIN 권한, 테스트/Swagger)
   - [ ] web-admin (회원정보 조회 등)
@@ -135,19 +135,19 @@
   - 삭제 정책 확정: 기본 is_active=false 비활성(칩·작성·LLM 어휘 제외, 기존 표시 유지). hard delete는 post/news 매핑 벌크 정리 동반(무FK — 앱 책임). done.md 설계 근거 참조
 - [ ] (PMS/Admin) 게시글 관리
   - [ ] api-v1 (GET /admin/posts, GET/DELETE /{id})
-- [ ] (web) 설정 — 알림 설정 페이지 (web-v1)
-- [ ] (web) 설정 — 다크 모드 (web-v1 theme + 설정 저장, web-v1 설정 페이지)
-- [ ] (web) 설정 — 저장한 글 페이지 (web-v1)
-- [ ] (web) 커뮤니티 확장: 팔로우/리포스트/공유/이모지/정렬/작성 툴바 (web-v1)
-- [x] (web) 로그인 리다이렉트(returnTo) + 미인증 진입점 로그인 유도 (web-v1 완료, done.md)
+- [ ] (web) 설정 — 알림 설정 페이지 (web)
+- [ ] (web) 설정 — 다크 모드 (web theme + 설정 저장, web 설정 페이지)
+- [ ] (web) 설정 — 저장한 글 페이지 (web)
+- [ ] (web) 커뮤니티 확장: 팔로우/리포스트/공유/이모지/정렬/작성 툴바 (web)
+- [x] (web) 로그인 리다이렉트(returnTo) + 미인증 진입점 로그인 유도 (web 완료, done.md)
   - [x] 하트·댓글 진입점 완료: useRequireAuth 공용 훅 — 클릭 시 "로그인이 필요해요" 모달 → 로그인 이동(returnTo: v1 state) → 성공 시 원위치 복귀 (done.md)
   - [x] 잔여 진입점 확장 완료: 글쓰기 진입 버튼 requireAuth('/tech/community/write') 모달, RequireAuth 보호 라우트 전체(8곳) returnTo 전달, 댓글은 포커스 시점 유도로 전환(YouTube 패턴 — 제출 시점의 draft 유실 문제 소멸, blur 처리·등록 가드는 안전망 유지)
   - 공통 인프라(returnTo)를 먼저 갖춘 뒤 각 진입점에 일괄 적용
-- [ ] (web-v1) 인증 게이팅
+- [ ] (web) 인증 게이팅
 - [ ] (UMS) 운영 보강 — 이메일 인증·비밀번호 찾기 (api-v1)
   - [ ] 코드 해시 저장, 시도 횟수 제한/잠금
   - [ ] 발송 재발송 최소 간격 제한 (최근 발송 후 N초 이내 429)
-  - [ ] web 코드 발송 버튼 재발송 쿨다운 (web-v1, localStorage)
+  - [ ] web 코드 발송 버튼 재발송 쿨다운 (web, localStorage)
 - [ ] (PMS/Comment) 게시글·댓글 soft delete 전환 — 하드 삭제 대신 status=DELETED(+deleted_date) 변경 (유저는 아래 회원탈퇴 항목과 한 방향)
   - [ ] post·post_comment에 status/deleted_date 컬럼, 삭제 API는 status 변경으로 (api-v1)
   - [ ] 모든 조회에 DELETED 필터 — 피드 커서/내 글/상세/댓글 목록/exists 검증/count. 하나라도 누락 시 삭제 글 노출 버그 → 전환 시 일괄 점검 + rules.md에 규칙화
@@ -184,7 +184,7 @@
 - [ ] (Infra/Security) 인프라 보안 강화 — 자동 보안 리뷰(2026-08-13) 지적분 중 실질 항목 2개. 즉시 침해 경로는 아니라 우선순위 낮게
   - [ ] RDS 자동 백업: backup_retention_period 0 → 7일 (프리티어 스냅샷 20GB 무료 범위). 보안보다 가용성 — 지금은 실수로 지우면 복구 수단이 없다. skip_final_snapshot=true도 함께 검토
   - [ ] RDS publicly_accessible=true 재검토 — SG가 VPC CIDR만 허용해 실제 도달은 막혀 있으나(3306 외부 접속 불가 실측), SG 규칙 실수 하나로 노출되는 구조. 프라이빗 서브넷 이전은 로컬 접근 방식 변경이 필요해 함께 판단
-  - [ ] GitHub Actions 배포 유저: AmazonS3FullAccess → 버킷 2개(yologram-web-v1·yologram-admin-web) 한정 인라인 정책. 정적 액세스 키를 GitHub OIDC 페더레이션으로 전환하면 키 자체가 없어진다
+  - [ ] GitHub Actions 배포 유저: AmazonS3FullAccess → 버킷 2개(yologram-web·yologram-admin-web) 한정 인라인 정책. 정적 액세스 키를 GitHub OIDC 페더레이션으로 전환하면 키 자체가 없어진다
   - 제외 판단: OpenSearch 접근 정책(es:*·Principal root)은 도메인 미생성 + self-host 전환 대상이라 해당 없음. n8n user_data의 docker-compose latest 미고정은 n8n 제거 예정이라 해당 없음
   - storage_encrypted=false는 크로스 계정 스냅샷 이전을 고려한 기존 결정(yologger-terraform 레포 AGENTS.md) — 변경 대상 아님
   - 향후 선택지: Grafana Alloy + spanmetrics로 trace에서 request 메트릭 추출, access log 보강

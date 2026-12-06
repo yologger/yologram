@@ -4,9 +4,9 @@
 
 - 모노레포 구성
 - yologram-api-v1/: Spring Boot MVC (Kotlin)
-- yologram-web-v1/: React
+- yologram-web/: React
 - yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비
-- yologram-admin-web/: 어드민 웹 (React, web-v1과 동일 스택)
+- yologram-admin-web/: 어드민 웹 (React, web과 동일 스택)
 - .github/workflows/: GitHub Actions
 
 ## 인프라
@@ -14,7 +14,7 @@
 - IaC: Terraform — 별도 레포 yologger-terraform (yologram-infra → 2026-08 이 레포 terraform/로 이관 → 2026-12 다시 분리. 이전 커밋 이력은 이 레포에 남아 있다)
 - ECS Fargate: api-v1(5000)
 - API Gateway: api.yologram.link → /api/v1/{proxy+}는 api-v1
-- web-v1: S3 + CloudFront (web.v1.yologram.link)
+- web: S3 + CloudFront (web.yologram.link)
 - admin-web: S3 + CloudFront (admin.yologram.link)
 - 검색: OpenSearch 셀프호스팅 (Lightsail, opensearch.yologram.link) — 게시글 인덱싱까지 구현(api-v1이 SQS 발행, worker가 색인), 검색 API는 예정
 
@@ -22,7 +22,7 @@
 
 - GitHub Actions 사용
 - yologram-api-v1/ 변경 시 yologram-api-v1 workflow 트리거
-- yologram-web-v1/ 변경 시 yologram-web-v1 workflow 트리거
+- yologram-web/ 변경 시 yologram-web workflow 트리거
 - yologram-worker/ 변경 시 yologram-worker workflow 트리거
 - yologram-admin-web/ 변경 시 yologram-admin-web workflow 트리거
 - ECR push 시 이미지 태그: {branch}-{commit SHA 8자리}

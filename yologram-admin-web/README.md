@@ -19,7 +19,7 @@ yologram 어드민 웹. 유저/게시글/뉴스/카테고리 관리 기능을 �
 
 ## 기술 스택
 
-- React 19 + React Router 7 (web-v1과 동일 구성)
+- React 19 + React Router 7 (web과 동일 구성)
 - Vite + TypeScript
 - Ant Design + CSS Modules (테마 컬러: 파란 계열 #1677ff)
 - Jotai (상태 관리), axios + TanStack Query (API 통신)
