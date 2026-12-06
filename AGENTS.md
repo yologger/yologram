@@ -2,7 +2,7 @@
 
 ## 프로젝트 구조
 
-- 루트 레포(yologram)는 README(아키텍처)·docs/·AGENTS.md만 관리. 각 프로젝트는 별도 레포를 git submodule로 참조 (2026-12 모노레포에서 분리, 커밋 이력은 git filter-repo로 보존)
+- 루트 레포(yologram)는 README(아키텍처)·docs/·AGENTS.md(+CLAUDE.md 포인터)만 관리. 각 프로젝트는 별도 레포를 git submodule로 참조 (2026-12 모노레포에서 분리, 커밋 이력은 git filter-repo로 보존)
 - yologram-api/: Spring Boot MVC (Kotlin) — github.com/yologger/yologram-api
 - yologram-web/: React — github.com/yologger/yologram-web
 - yologram-worker/: Spring Boot 비동기 워커 (Kotlin) — 주기 작업(@Scheduled)·SQS 배치 소비 — github.com/yologger/yologram-worker
@@ -12,7 +12,7 @@
 ## 인프라
 
 - IaC: Terraform — 별도 레포 yologger-terraform (yologram-infra → 2026-08 이 레포 terraform/로 이관 → 2026-12 다시 분리. 이전 커밋 이력은 이 레포에 남아 있다)
-- ECS Fargate: api(5000)
+- ECS Fargate: api(5000), worker(FARGATE_SPOT, 인바운드 없음)
 - API Gateway: api.yologram.link → /api/v1/{proxy+}는 api
 - web: S3 + CloudFront (web.yologram.link)
 - admin-web: S3 + CloudFront (admin.yologram.link)

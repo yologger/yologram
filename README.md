@@ -22,7 +22,7 @@ flowchart LR
         APIGW -- "/api/v1/*" --> ECS_API["yologram-api:5000</br> (ECS Fargate)"]
 
         ECS_API --> RDS[(RDS MySQL)]
-        ECS_API --> VALKEY["ElastiCache</br> (Redis)"]
+        ECS_API --> VALKEY["ElastiCache</br> (Valkey)"]
 
         ECS_API -- "publish" --> MQ[["SQS/Kinesis"]]
 
@@ -36,13 +36,13 @@ flowchart LR
 ```
 
 Overview
-1. Aurora MySQL, Opensearch 
+1. RDS MySQL(공유 DB), OpenSearch(Lightsail 셀프호스팅)
 2. Worker에서 아래 작업 수행
     - SQS, Kinesis를 consume하여 비동기 처리
     - Opensearch indexing, full-indexing 처리
     - Cron Batch 작업 수행
     - 뉴스, RSS 구독 후 LLM 요약 → DB 저장 → Opensearch 단건 indexing
-3. Elasticache(Valkey)에서 캐싱
+3. ElastiCache(Valkey)에서 캐싱
 
 ## 프로젝트 & 기술 스택
 - [`yologram-api`](https://github.com/yologger/yologram-api): Spring Boot MVC + Kotlin ([기술 스택](https://github.com/yologger/yologram-api#readme))
@@ -76,6 +76,12 @@ git clone --recurse-submodules https://github.com/yologger/yologram.git
 # 이미 clone 했다면
 git submodule update --init
 ```
+
+## 로컬 실행
+
+- 각 프로젝트 실행 방법은 해당 레포 README 참조
+- 로컬 포트: api 5001, worker 5003, web 3001, admin-web 3003
+- 로컬 캐시: brew redis localhost:16379 (DB는 공유 RDS 사용)
 
 ## Todos
 

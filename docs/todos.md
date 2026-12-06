@@ -2,16 +2,16 @@
 
 > 위에서부터 우선순위 순(급한 것이 위). 순서는 줄 이동으로 재조정한다.
 > 한 줄 = 한 기능. 미러링되는 기능은 프로젝트별 하위 체크, 단일 프로젝트는 줄에 표기.
-> 도메인 태그 `(UMS)` 등은 식별용(선택). 구현 기능·설계 근거는 features.md.
+> 도메인 태그 `(UMS)` 등은 식별용(선택). 구현 기능·설계 근거는 done.md.
 > docs/는 메인(루트) 에이전트만 갱신. 서브에이전트는 read-only(참고만).
 
 ## Todos. 
-- [ ] (Repo) 모노레포 → 프로젝트별 레포 분리 + 루트 레포는 submodule로 참조 — 커밋 섞임 해소, 포트폴리오는 루트(yologram)에서 각 레포로 이동
+- [x] (Repo) 모노레포 → 프로젝트별 레포 분리 + 루트 레포는 submodule로 참조 — 커밋 섞임 해소, 포트폴리오는 루트(yologram)에서 각 레포로 이동
   - [x] 레포 생성: yologram-api·web·worker·admin-web — git filter-repo로 프로젝트별 커밋 이력 보존(이전 경로 포함)
   - [x] CI 이전: .github/workflows를 각 레포로 옮기고 경로 필터 제거, Secrets(AWS 키·Discord 봇 토큰·채널 ID) 레포별 등록, 알림 웹훅 → 봇 전환
   - [x] 루트 yologram: 프로젝트 디렉토리 제거 후 git submodule add — README(아키텍처)·docs/·AGENTS.md만 유지
-  - [ ] 문서 정리: 각 프로젝트 AGENTS.md의 루트 docs 참조 경로·CI/CD 섹션 수정
-  - [ ] 배포 검증: 레포별 CI 성공·ECS 롤아웃 확인
+  - [x] 문서 정리: 각 프로젝트 AGENTS.md의 루트 docs 참조 경로·CI/CD 섹션 수정
+  - [x] 배포 검증: 레포별 CI 성공·ECS 롤아웃 확인
 - [x] (Count/Comment) 댓글 수 — tech_post_comment_count + QueryDSL 조인 최초 도입 (api·web 완료, done.md)
   - [x] DDL: 테이블 생성 + backfill prod 실행 완료 (당시 댓글 0건이라 backfill 0행 — 정상)
   - [x] 작성/삭제 시 원자 upsert/가드 UPDATE 동기화 (PmsApiClient 경계 경유), 목록·상세 leftJoin+coalesce, web 무효화 2줄
